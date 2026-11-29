@@ -107,7 +107,7 @@ export async function POST(req: NextRequest) {
       // Notify employee on WhatsApp
       const recipient = resolveWhatsAppRecipient(targetEmp);
       if (recipient) {
-        const planName = plan === 'PRO_149' ? '⭐ Pro Suite (₹149 / 3 Months)' : '🟢 Standard Plan (₹99/mo)';
+        const planName = plan === 'PRO_149' ? '⭐ Pro (3 Months - ₹149)' : '⭐ Pro (1 Month - ₹99)';
         const expiryFormatted = new Date(validUntil).toLocaleDateString('en-IN', {
           day: '2-digit',
           month: 'short',

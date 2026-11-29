@@ -132,16 +132,16 @@ export function EmployeeSubscriptionModal({
                 onClick={() => setPlan('BASIC_99')}
                 className={`p-3.5 rounded-xl border text-left transition-all ${
                   plan === 'BASIC_99'
-                    ? 'bg-emerald-500/10 border-emerald-500/40 shadow-sm ring-1 ring-emerald-500/30'
+                    ? 'bg-purple-500/10 border-purple-500/40 shadow-sm ring-1 ring-purple-500/30'
                     : 'bg-zinc-950/40 border-zinc-800 hover:border-zinc-700'
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-xs text-emerald-400">🟢 Standard Plan</span>
+                  <span className="font-semibold text-xs text-purple-400">⭐ Pro (1 Month)</span>
                   <span className="font-mono text-xs font-bold text-zinc-200">₹99/mo</span>
                 </div>
                 <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
-                  Auto Check-in/out, Saturday remote punch, official holidays.
+                  Full Pro: Autopilot, WFH GPS Pin Mode & Attendance Auto-Regularize (30 Days).
                 </p>
               </button>
 
@@ -155,11 +155,11 @@ export function EmployeeSubscriptionModal({
                 }`}
               >
                 <div className="flex items-center justify-between">
-                  <span className="font-semibold text-xs text-purple-400">⭐ Pro Suite</span>
+                  <span className="font-semibold text-xs text-purple-400">⭐ Pro (3 Months)</span>
                   <span className="font-mono text-xs font-bold text-zinc-200">₹149 / 3 mos</span>
                 </div>
                 <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
-                  Standard + 🏠 WFH GPS Pin Mode & ⚡ Attendance Auto-Regularize.
+                  Full Pro: 90 Days Coverage + Priority sliding token auto-refresh queue.
                 </p>
               </button>
             </div>

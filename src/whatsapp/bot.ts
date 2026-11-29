@@ -1196,8 +1196,8 @@ async function handleCommand(
       `💰 Monthly Run Rate (MRR): *₹${mrr.toLocaleString('en-IN')}*\n` +
       `💳 Paid Subscribers: *${payingUsers}*\n\n` +
       `📦 *Breakdown:*\n` +
-      `• ⭐ Pro (₹149 / 3 mos): *${proCount}*\n` +
-      `• 🟢 Standard (₹99/mo): *${basicCount}*\n` +
+      `• ⭐ Pro 3 Months (₹149): *${proCount}*\n` +
+      `• ⭐ Pro 1 Month (₹99): *${basicCount}*\n` +
       `• ⏳ Active Free Trial: *${trialCount}*\n` +
       `• 🔴 Expired: *${expiredCount}*\n` +
       `• 👑 Lifetime Free / VIP: *${compedCount}*\n\n` +
@@ -1269,7 +1269,7 @@ async function handleCommand(
       text:
         `✅ *Subscription Activated!* 🎉\n━━━━━━━━━━━━━━━━━━━━\n` +
         `👤 *Employee:* ${target.name} (${target.employeeId})\n` +
-        `📦 *Plan:* ${plan === 'PRO_149' ? '⭐ Pro (₹149 / 3 Months)' : '🟢 Standard (₹99)'}\n` +
+        `📦 *Plan:* ${plan === 'PRO_149' ? '⭐ Pro (3 Months - ₹149)' : '⭐ Pro (1 Month - ₹99)'}\n` +
         `📅 *Duration:* ${days} days\n` +
         `⏳ *Valid Until:* ${new Date(validUntil).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`,
     });
@@ -1283,7 +1283,7 @@ async function handleCommand(
         await sock.sendMessage(empRecipient, {
           text:
             `🎉 *Your Attendance Subscription is Activated!* 🚀\n━━━━━━━━━━━━━━━━━━━━\n` +
-            `• *Plan:* ${plan === 'PRO_149' ? '⭐ Pro Plan (₹149 / 3 Months)' : '🟢 Standard Plan (₹99/mo)'}\n` +
+            `• *Plan:* ${plan === 'PRO_149' ? '⭐ Pro Plan (3 Months - ₹149)' : '⭐ Pro Plan (1 Month - ₹99)'}\n` +
             `• *Valid Until:* ${new Date(validUntil).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}\n\n` +
             `Thank you for your payment! All features are unlocked.\n👉 Reply *sub* or *status* anytime.`,
         });
@@ -1406,7 +1406,7 @@ async function handleCommand(
       // Notify employee
       const recipient = resolveWhatsAppRecipient(targetEmp);
       if (recipient) {
-        const planName = plan === 'PRO_149' ? '⭐ Pro Suite (₹149 / 3 Months)' : '🟢 Standard Plan (₹99/mo)';
+        const planName = plan === 'PRO_149' ? '⭐ Pro (3 Months - ₹149)' : '⭐ Pro (1 Month - ₹99)';
         const expiryFormatted = new Date(validUntil).toLocaleDateString('en-IN', {
           day: '2-digit',
           month: 'short',
@@ -1423,7 +1423,7 @@ async function handleCommand(
     }
 
     await sock.sendMessage(from, {
-      text: `✅ *Payment Approved!* 💰\n━━━━━━━━━━━━━━━━━━━━\n• UTR: *${utrArg}*\n• Employee: *${targetEmp ? targetEmp.name : payment.employeeName}*\n• Plan: *${plan === 'PRO_149' ? '⭐ Pro (₹149 / 3 Months)' : '🟢 Standard (₹99)'}*\n• Duration: *${durationDays} Days*`,
+      text: `✅ *Payment Approved!* 💰\n━━━━━━━━━━━━━━━━━━━━\n• UTR: *${utrArg}*\n• Employee: *${targetEmp ? targetEmp.name : payment.employeeName}*\n• Plan: *${plan === 'PRO_149' ? '⭐ Pro (3 Months - ₹149)' : '⭐ Pro (1 Month - ₹99)'}*\n• Duration: *${durationDays} Days*`,
     });
     return;
   }
@@ -2068,7 +2068,7 @@ async function handleCommand(
     const subEval = resolveSubscription(matchedEmp);
     if (!subEval.isValid) {
       await sock.sendMessage(from, {
-        text: `🔴 *Subscription Expired*\n\nYour attendance subscription has expired. Reply *sub* or *pay* to renew and activate WFH mode.`,
+        text: `🔴 *Subscription Expired*\n\nYour Pro attendance subscription has expired. Reply *sub* or *pay* to renew (₹99 / 1 Month or ₹149 / 3 Months) and activate WFH mode.`,
       });
       return;
     }
@@ -2243,7 +2243,7 @@ async function handleCommand(
     const subEval = resolveSubscription(matchedEmp);
     if (!subEval.isValid) {
       await sock.sendMessage(from, {
-        text: `🔴 *Subscription Expired*\n\nYour attendance subscription has expired. Reply *sub* or *pay* to renew and regularize missed attendance.`,
+        text: `🔴 *Subscription Expired*\n\nYour Pro attendance subscription has expired. Reply *sub* or *pay* to renew (₹99 / 1 Month or ₹149 / 3 Months) and regularize missed attendance.`,
       });
       return;
     }

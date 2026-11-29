@@ -65,7 +65,7 @@ export async function POST(
 
     // Optionally notify employee on WhatsApp
     if (notifyWhatsApp) {
-      const planName = plan === 'PRO_149' ? '⭐ Pro Suite (₹149 / 3 Months)' : '🟢 Standard Plan (₹99/mo)';
+      const planName = plan === 'PRO_149' ? '⭐ Pro (3 Months - ₹149)' : '⭐ Pro (1 Month - ₹99)';
       const expiryFormatted = isComped
         ? 'Permanent VIP Lifetime Pass'
         : new Date(validUntil).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });

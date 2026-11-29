@@ -84,7 +84,8 @@ export function resolveSubscription(emp: EmployeeProfile, enforced?: boolean): S
 
   const currentStatus: SubscriptionStatus = isExpired ? 'EXPIRED' : (sub.status === 'TRIAL' ? 'TRIAL' : 'ACTIVE');
   const plan: SubscriptionPlan = sub.plan || 'BASIC_99';
-  const isPro = (plan === 'PRO_149' || currentStatus === 'TRIAL') && !isExpired;
+  // Both plans (₹99 1-month and ₹149 3-months) are full Pro tiers
+  const isPro = !isExpired;
 
   return {
     status: currentStatus,
@@ -123,10 +124,10 @@ export function formatSubscriptionMessage(emp: EmployeeProfile, upiId: string = 
       `━━━━━━━━━━━━━━━━━━━━\n` +
       `👤 *Employee:* ${emp.name} (ID: ${emp.employeeId})\n` +
       `📊 *Status:* 🟢 *Active & Unrestricted*\n\n` +
-      `All features (daily auto check-in/out, Saturday remote punch, WFH mode, and auto-regularize) are currently active with zero restrictions.\n\n` +
-      `💡 _Future Plans (Preview):_\n` +
-      `• *Standard (₹99/mo):* Auto-punch, Sat punch, Holiday pauses\n` +
-      `• *Pro (₹149 / 3 Months):* Everything + WFH GPS Pin Mode & Regularization\n\n` +
+      `All Pro features (daily auto check-in/out, Saturday remote punch, WFH mode, and auto-regularize) are currently active with zero restrictions.\n\n` +
+      `💡 _Plans (Preview):_\n` +
+      `• *⭐ Pro 1 Month (₹99):* Full Autopilot, WFH Mode & Regularization\n` +
+      `• *⭐ Pro 3 Months (₹149):* Full access for 3 Months (Best Value!)\n\n` +
       `👉 Reply *status* for today's card or *in* / *out* to punch.`
     );
   }
@@ -142,22 +143,15 @@ export function formatSubscriptionMessage(emp: EmployeeProfile, upiId: string = 
       ? `🟢 *Active* (${sub.daysRemaining} days left)`
       : '🔴 *Expired*';
 
-  const planBadge = sub.plan === 'PRO_149' ? '⭐ *Pro Plan (₹149 / 3 Months)*' : '🟢 *Standard Plan (₹99/mo)*';
+  const planBadge = sub.plan === 'PRO_149' ? '⭐ *Pro Plan (₹149 / 3 Months)*' : '⭐ *Pro Plan (₹99 / 1 Month)*';
 
   const featuresText =
-    sub.isPro
-      ? `• ✅ Auto Check-In & Check-Out\n` +
-        `• ✅ Saturday Remote Punching\n` +
-        `• ✅ Official Holiday Pause\n` +
-        `• ✅ WhatsApp Live Punch Cards\n` +
-        `• 🏠 *Unlimited WFH GPS Pin Mode*\n` +
-        `• ⚡ *Attendance Auto-Regularization*`
-      : `• ✅ Auto Check-In & Check-Out\n` +
-        `• ✅ Saturday Remote Punching\n` +
-        `• ✅ Official Holiday Pause\n` +
-        `• ✅ WhatsApp Live Punch Cards\n` +
-        `• 🔒 _WFH Mode (Pro ₹149 / 3 mos exclusive)_\n` +
-        `• 🔒 _Auto-Regularize (Pro ₹149 / 3 mos exclusive)_`;
+    `• ✅ Auto Check-In & Check-Out\n` +
+    `• ✅ Saturday Remote Punching\n` +
+    `• ✅ Official Holiday Pause\n` +
+    `• ✅ WhatsApp Live Punch Cards\n` +
+    `• 🏠 *Unlimited WFH GPS Pin Mode*\n` +
+    `• ⚡ *Attendance Auto-Regularization*`;
 
   return (
     `💳 *Attendance Subscription Status*\n` +
@@ -166,12 +160,12 @@ export function formatSubscriptionMessage(emp: EmployeeProfile, upiId: string = 
     `📦 *Current Tier:* ${planBadge}\n` +
     `📊 *Status:* ${statusBadge}\n` +
     `📅 *Valid Until:* ${sub.formattedExpiry}\n\n` +
-    `✨ *Included Features:*\n` +
+    `✨ *Included Pro Features:*\n` +
     `${featuresText}\n\n` +
     `━━━━━━━━━━━━━━━━━━━━\n` +
-    `💡 *Need to renew or upgrade?*\n` +
-    `• *Standard (₹99/mo):* Auto check-in/out, Sat punch, Holiday alerts\n` +
-    `• *Pro (₹149 / 3 Months):* Everything in Standard + WFH Mode & Regularize\n\n` +
+    `💡 *Need to renew?*\n` +
+    `• *Pro 1 Month (₹99):* Full features for 30 days\n` +
+    `• *Pro 3 Months (₹149):* Full features for 90 days (Best Value!)\n\n` +
     `🌐 *Pay via Secure Gateway (QR Code & Instant UPI):*\n` +
     `${(process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://hrone-mod.vercel.app').replace(/\/$/, '')}/pay?emp=${emp.employeeId}\n\n` +
     `Or send via UPI to: *${upiId}*\n` +

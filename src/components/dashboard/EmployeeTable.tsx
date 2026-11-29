@@ -116,11 +116,11 @@ export function EmployeeTable({
                             ) : emp.subscription?.status === 'ACTIVE' ? (
                               emp.subscription.plan === 'PRO_149' ? (
                                 <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-purple-500/15 border border-purple-500/30 text-purple-300 text-[10px] font-mono font-medium">
-                                  ⭐ Pro
+                                  ⭐ Pro 3M
                                 </span>
                               ) : (
-                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-emerald-500/15 border border-emerald-500/30 text-emerald-300 text-[10px] font-mono font-medium">
-                                  🟢 Std
+                                <span className="inline-flex items-center gap-0.5 px-1.5 py-0.2 rounded bg-purple-500/15 border border-purple-500/30 text-purple-300 text-[10px] font-mono font-medium">
+                                  ⭐ Pro 1M
                                 </span>
                               )
                             ) : emp.subscription?.status === 'EXPIRED' ? (

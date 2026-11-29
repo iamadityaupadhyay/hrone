@@ -153,7 +153,7 @@ function PaymentCheckoutContent() {
             <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800 text-left text-xs space-y-1.5 font-mono">
               <div className="flex justify-between">
                 <span className="text-zinc-500">Plan:</span>
-                <span className="text-zinc-200 font-bold">{selectedPlan === 149 ? '⭐ Pro Suite (3 Months)' : '🟢 Standard (1 Month)'}</span>
+                <span className="text-zinc-200 font-bold">{selectedPlan === 149 ? '⭐ Pro (3 Months)' : '⭐ Pro (1 Month)'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500">Amount Paid:</span>
@@ -222,47 +222,47 @@ function PaymentCheckoutContent() {
                   Select Your Plan
                 </h2>
 
-                {/* Option 1: Standard Plan (₹99) */}
+                {/* Option 1: Pro Monthly (₹99 - 1 Month) */}
                 <div
                   onClick={() => setSelectedPlan(99)}
                   className={`p-5 rounded-2xl border cursor-pointer transition-all relative ${
                     selectedPlan === 99
-                      ? 'bg-emerald-950/15 border-emerald-500/50 shadow-md ring-1 ring-emerald-500/30'
+                      ? 'bg-purple-950/20 border-purple-500/50 shadow-md ring-1 ring-purple-500/30'
                       : 'bg-zinc-900/60 border-zinc-800 hover:border-zinc-700'
                   }`}
                 >
                   <div className="flex items-start justify-between">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-base text-zinc-100">🟢 Standard Plan</span>
+                        <span className="font-bold text-base text-zinc-100">⭐ Pro (1 Month)</span>
                       </div>
-                      <p className="text-xs text-zinc-400 mt-1">Core attendance auto-pilot with human jitter</p>
+                      <p className="text-xs text-zinc-400 mt-1">Full Pro suite: Autopilot, WFH Mode & Regularization</p>
                     </div>
                     <div className="text-right">
-                      <div className="text-xl font-bold font-mono text-emerald-400">₹99</div>
-                      <span className="text-[11px] text-zinc-500 font-mono">per month</span>
+                      <div className="text-xl font-bold font-mono text-purple-400">₹99</div>
+                      <span className="text-[11px] text-zinc-500 font-mono">for 1 month</span>
                     </div>
                   </div>
 
                   <ul className="mt-3 pt-3 border-t border-zinc-800/80 text-xs text-zinc-300 space-y-1.5">
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                       <span>Daily Automated Check-In & Check-Out</span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span>Randomized Human-Realistic Punch Timings</span>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                      <strong className="text-white">🏠 Unlimited WFH Location Pin Mode</strong>
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span>Saturday Remote Punching Support</span>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                      <strong className="text-white">⚡ Missed Punch Auto-Regularization</strong>
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
-                      <span>Official Holidays Auto-Detection & Pause</span>
+                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                      <span>Saturday Remote Punching & Official Holidays Pause</span>
                     </li>
                     <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
+                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
                       <span>WhatsApp Live Punch Cards & Session Refresh</span>
                     </li>
                   </ul>
@@ -278,15 +278,15 @@ function PaymentCheckoutContent() {
                   }`}
                 >
                   <div className="absolute -top-2.5 right-4 px-2 py-0.5 rounded-full text-[10px] font-bold font-mono bg-purple-500 text-white shadow-sm flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" /> BEST VALUE • 3 MONTHS
+                    <Sparkles className="w-3 h-3" /> BEST VALUE • SAVE 50%
                   </div>
 
                   <div className="flex items-start justify-between">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-base text-zinc-100">⭐ Pro Suite (3 Months)</span>
+                        <span className="font-bold text-base text-zinc-100">⭐ Pro (3 Months)</span>
                       </div>
-                      <p className="text-xs text-zinc-400 mt-1">Full 3-Month Access + Exclusive Pro Features</p>
+                      <p className="text-xs text-zinc-400 mt-1">Full 3-Month Access (90 Days) • Save ₹148</p>
                     </div>
                     <div className="text-right">
                       <div className="text-xl font-bold font-mono text-purple-400">₹149</div>

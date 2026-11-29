@@ -341,11 +341,11 @@ export function SubscriptionModal({ isOpen, onClose, onSaved }: SubscriptionModa
                   <div className="text-base font-bold text-zinc-100 font-mono mt-0.5">{stats.totalEmployees}</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-zinc-950/40 border border-zinc-800/80">
-                  <div className="text-[10px] text-zinc-500 font-mono">PRO SUITE (₹149/3M)</div>
+                  <div className="text-[10px] text-zinc-500 font-mono">PRO 3M (₹149)</div>
                   <div className="text-base font-bold text-purple-400 font-mono mt-0.5">{stats.proCount}</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-zinc-950/40 border border-zinc-800/80">
-                  <div className="text-[10px] text-zinc-500 font-mono">STANDARD (₹99)</div>
+                  <div className="text-[10px] text-zinc-500 font-mono">PRO 1M (₹99)</div>
                   <div className="text-base font-bold text-emerald-400 font-mono mt-0.5">{stats.basicCount}</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-zinc-950/40 border border-zinc-800/80">

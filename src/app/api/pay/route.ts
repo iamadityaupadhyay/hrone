@@ -32,7 +32,7 @@ export async function GET(req: NextRequest) {
 
     const amount = planParam === '99' ? 99 : 149;
     const planType = amount === 149 ? 'PRO_149' : 'BASIC_99';
-    const planName = amount === 149 ? 'Pro Suite' : 'Standard Plan';
+    const planName = amount === 149 ? 'Pro (3 Months)' : 'Pro (1 Month)';
 
     const note = employee
       ? `HROne-${employee.employeeId}-${amount}`
@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
     if (adminEmp) {
       const adminRecipient = resolveWhatsAppRecipient(adminEmp);
       if (adminRecipient) {
-        const planBadge = plan === 'PRO_149' ? '⭐ Pro Suite (₹149)' : '🟢 Standard Plan (₹99)';
+        const planBadge = plan === 'PRO_149' ? '⭐ Pro (3 Months - ₹149)' : '⭐ Pro (1 Month - ₹99)';
         const adminMsg =
           `🔔 *New Subscription Payment Received!* 💰\n` +
           `━━━━━━━━━━━━━━━━━━━━\n` +
