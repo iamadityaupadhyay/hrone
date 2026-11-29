@@ -61,8 +61,10 @@ export async function POST(req: NextRequest) {
     }
 
     // Action: APPROVE
-    const validUntil = new Date(now.getTime() + (Number(days) || 30) * 24 * 60 * 60 * 1000).toISOString();
     const plan = payment.plan || 'PRO_149';
+    const defaultDurationDays = plan === 'PRO_149' ? 90 : 30;
+    const durationDays = Number(days) || defaultDurationDays;
+    const validUntil = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
 
     await db.collection('subscription_payments').updateOne(
       { _id: payment._id },
@@ -105,7 +107,7 @@ export async function POST(req: NextRequest) {
       // Notify employee on WhatsApp
       const recipient = resolveWhatsAppRecipient(targetEmp);
       if (recipient) {
-        const planName = plan === 'PRO_149' ? '⭐ Pro Suite (₹149/mo)' : '🟢 Standard Plan (₹99/mo)';
+        const planName = plan === 'PRO_149' ? '⭐ Pro Suite (₹149 / 3 Months)' : '🟢 Standard Plan (₹99/mo)';
         const expiryFormatted = new Date(validUntil).toLocaleDateString('en-IN', {
           day: '2-digit',
           month: 'short',

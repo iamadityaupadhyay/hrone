@@ -258,7 +258,7 @@ export function SubscriptionModal({ isOpen, onClose, onSaved }: SubscriptionModa
                   </div>
                   <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
                     {enforced
-                      ? 'Employees must have an active subscription or free trial to use autopilot punches. WFH and regularization are gated to the Pro plan (₹149).'
+                      ? 'Employees must have an active subscription or free trial to use autopilot punches. WFH and regularization are gated to the Pro plan (₹149 / 3 months).'
                       : 'All employees enjoy 100% free, unrestricted access to daily autopilot, Saturday punches, WFH mode, and auto-regularization with no payment blocks.'}
                   </p>
                 </div>
@@ -341,7 +341,7 @@ export function SubscriptionModal({ isOpen, onClose, onSaved }: SubscriptionModa
                   <div className="text-base font-bold text-zinc-100 font-mono mt-0.5">{stats.totalEmployees}</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-zinc-950/40 border border-zinc-800/80">
-                  <div className="text-[10px] text-zinc-500 font-mono">PRO SUITE (₹149)</div>
+                  <div className="text-[10px] text-zinc-500 font-mono">PRO SUITE (₹149/3M)</div>
                   <div className="text-base font-bold text-purple-400 font-mono mt-0.5">{stats.proCount}</div>
                 </div>
                 <div className="p-2.5 rounded-xl bg-zinc-950/40 border border-zinc-800/80">

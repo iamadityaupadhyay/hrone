@@ -126,7 +126,7 @@ export function formatSubscriptionMessage(emp: EmployeeProfile, upiId: string = 
       `All features (daily auto check-in/out, Saturday remote punch, WFH mode, and auto-regularize) are currently active with zero restrictions.\n\n` +
       `💡 _Future Plans (Preview):_\n` +
       `• *Standard (₹99/mo):* Auto-punch, Sat punch, Holiday pauses\n` +
-      `• *Pro (₹149/mo):* Everything + WFH GPS Pin Mode & Regularization\n\n` +
+      `• *Pro (₹149 / 3 Months):* Everything + WFH GPS Pin Mode & Regularization\n\n` +
       `👉 Reply *status* for today's card or *in* / *out* to punch.`
     );
   }
@@ -142,7 +142,7 @@ export function formatSubscriptionMessage(emp: EmployeeProfile, upiId: string = 
       ? `🟢 *Active* (${sub.daysRemaining} days left)`
       : '🔴 *Expired*';
 
-  const planBadge = sub.plan === 'PRO_149' ? '⭐ *Pro Plan (₹149/mo)*' : '🟢 *Standard Plan (₹99/mo)*';
+  const planBadge = sub.plan === 'PRO_149' ? '⭐ *Pro Plan (₹149 / 3 Months)*' : '🟢 *Standard Plan (₹99/mo)*';
 
   const featuresText =
     sub.isPro
@@ -156,8 +156,8 @@ export function formatSubscriptionMessage(emp: EmployeeProfile, upiId: string = 
         `• ✅ Saturday Remote Punching\n` +
         `• ✅ Official Holiday Pause\n` +
         `• ✅ WhatsApp Live Punch Cards\n` +
-        `• 🔒 _WFH Mode (Pro ₹149 exclusive)_\n` +
-        `• 🔒 _Auto-Regularize (Pro ₹149 exclusive)_`;
+        `• 🔒 _WFH Mode (Pro ₹149 / 3 mos exclusive)_\n` +
+        `• 🔒 _Auto-Regularize (Pro ₹149 / 3 mos exclusive)_`;
 
   return (
     `💳 *Attendance Subscription Status*\n` +
@@ -171,7 +171,7 @@ export function formatSubscriptionMessage(emp: EmployeeProfile, upiId: string = 
     `━━━━━━━━━━━━━━━━━━━━\n` +
     `💡 *Need to renew or upgrade?*\n` +
     `• *Standard (₹99/mo):* Auto check-in/out, Sat punch, Holiday alerts\n` +
-    `• *Pro (₹149/mo):* Everything in Standard + WFH Mode & Regularize\n\n` +
+    `• *Pro (₹149 / 3 Months):* Everything in Standard + WFH Mode & Regularize\n\n` +
     `🌐 *Pay via Secure Gateway (QR Code & Instant UPI):*\n` +
     `${(process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://hrone-mod.vercel.app').replace(/\/$/, '')}/pay?emp=${emp.employeeId}\n\n` +
     `Or send via UPI to: *${upiId}*\n` +

@@ -17,10 +17,12 @@ export async function POST(
     const {
       plan = 'PRO_149' as SubscriptionPlan,
       status = 'ACTIVE' as SubscriptionStatus,
-      durationDays = 30,
+      durationDays: customDays,
       isComped = false,
       notifyWhatsApp = true,
     } = body;
+
+    const durationDays = customDays ? Number(customDays) : (plan === 'PRO_149' ? 90 : 30);
 
     const db = await getDatabase();
     const allEmps = await db.collection('employees').find({}).toArray();
@@ -63,7 +65,7 @@ export async function POST(
 
     // Optionally notify employee on WhatsApp
     if (notifyWhatsApp) {
-      const planName = plan === 'PRO_149' ? '⭐ Pro Suite (₹149/mo)' : '🟢 Standard Plan (₹99/mo)';
+      const planName = plan === 'PRO_149' ? '⭐ Pro Suite (₹149 / 3 Months)' : '🟢 Standard Plan (₹99/mo)';
       const expiryFormatted = isComped
         ? 'Permanent VIP Lifetime Pass'
         : new Date(validUntil).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });

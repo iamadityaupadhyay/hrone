@@ -156,7 +156,7 @@ export function EmployeeSubscriptionModal({
               >
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-xs text-purple-400">⭐ Pro Suite</span>
-                  <span className="font-mono text-xs font-bold text-zinc-200">₹149/mo</span>
+                  <span className="font-mono text-xs font-bold text-zinc-200">₹149 / 3 mos</span>
                 </div>
                 <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
                   Standard + 🏠 WFH GPS Pin Mode & ⚡ Attendance Auto-Regularize.

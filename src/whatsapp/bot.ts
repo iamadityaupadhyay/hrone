@@ -732,9 +732,9 @@ async function handleCommand(
         pendingRegularizations.delete(from);
         await sock.sendMessage(from, {
           text:
-            `⭐ *Pro Feature Required (₹149/mo)* ⚡\n\n` +
-            `Attendance auto-regularization is available exclusively on the *Pro Plan* (₹149/mo).\n\n` +
-            `👉 Reply *upgrade* or *sub* to switch to Pro for ₹149/mo and unlock 1-tap regularization!`,
+            `⭐ *Pro Feature Required (₹149 / 3 Months)* ⚡\n\n` +
+            `Attendance auto-regularization is available exclusively on the *Pro Plan* (₹149 for 3 Months).\n\n` +
+            `👉 Reply *upgrade* or *sub* to switch to Pro for ₹149 (3 Months) and unlock 1-tap regularization!`,
         });
         return;
       }
@@ -1073,7 +1073,7 @@ async function handleCommand(
       `${userLine}\n\n` +
       `• *in* / *out* – Punch attendance\n` +
       `• *status* – Today's punches\n` +
-      `• *sub* / *plan* – Subscription & pricing (₹99/₹149)\n` +
+      `• *sub* / *plan* – Subscription & pricing (₹99 / mo or ₹149 / 3 mos)\n` +
       `• *home loc on* / *off* – WFH location pin toggle (Pro)\n` +
       `• *home loc* – View current home location\n` +
       `• *pause* / *resume* – Auto-pilot\n` +
@@ -1196,7 +1196,7 @@ async function handleCommand(
       `💰 Monthly Run Rate (MRR): *₹${mrr.toLocaleString('en-IN')}*\n` +
       `💳 Paid Subscribers: *${payingUsers}*\n\n` +
       `📦 *Breakdown:*\n` +
-      `• ⭐ Pro (₹149/mo): *${proCount}*\n` +
+      `• ⭐ Pro (₹149 / 3 mos): *${proCount}*\n` +
       `• 🟢 Standard (₹99/mo): *${basicCount}*\n` +
       `• ⏳ Active Free Trial: *${trialCount}*\n` +
       `• 🔴 Expired: *${expiredCount}*\n` +
@@ -1242,7 +1242,8 @@ async function handleCommand(
     }
 
     const plan = planArg === '99' || planArg === 'basic' ? 'BASIC_99' : 'PRO_149';
-    const days = parseInt(daysArg || '30', 10) || 30;
+    const defaultDays = plan === 'PRO_149' ? 90 : 30;
+    const days = parseInt(daysArg || String(defaultDays), 10) || defaultDays;
     const validUntil = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
     const amount = plan === 'PRO_149' ? 149 : 99;
 
@@ -1268,7 +1269,7 @@ async function handleCommand(
       text:
         `✅ *Subscription Activated!* 🎉\n━━━━━━━━━━━━━━━━━━━━\n` +
         `👤 *Employee:* ${target.name} (${target.employeeId})\n` +
-        `📦 *Plan:* ${plan === 'PRO_149' ? '⭐ Pro (₹149)' : '🟢 Standard (₹99)'}\n` +
+        `📦 *Plan:* ${plan === 'PRO_149' ? '⭐ Pro (₹149 / 3 Months)' : '🟢 Standard (₹99)'}\n` +
         `📅 *Duration:* ${days} days\n` +
         `⏳ *Valid Until:* ${new Date(validUntil).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`,
     });
@@ -1282,7 +1283,7 @@ async function handleCommand(
         await sock.sendMessage(empRecipient, {
           text:
             `🎉 *Your Attendance Subscription is Activated!* 🚀\n━━━━━━━━━━━━━━━━━━━━\n` +
-            `• *Plan:* ${plan === 'PRO_149' ? '⭐ Pro Plan (₹149/mo)' : '🟢 Standard Plan (₹99/mo)'}\n` +
+            `• *Plan:* ${plan === 'PRO_149' ? '⭐ Pro Plan (₹149 / 3 Months)' : '🟢 Standard Plan (₹99/mo)'}\n` +
             `• *Valid Until:* ${new Date(validUntil).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}\n\n` +
             `Thank you for your payment! All features are unlocked.\n👉 Reply *sub* or *status* anytime.`,
         });
@@ -1368,8 +1369,9 @@ async function handleCommand(
 
     const now = new Date();
     const nowIso = now.toISOString();
-    const validUntil = new Date(now.getTime() + 30 * 24 * 60 * 60 * 1000).toISOString();
     const plan = payment.plan || 'PRO_149';
+    const durationDays = plan === 'PRO_149' ? 90 : 30;
+    const validUntil = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
 
     await db.collection('subscription_payments').updateOne(
       { _id: payment._id },
@@ -1404,7 +1406,7 @@ async function handleCommand(
       // Notify employee
       const recipient = resolveWhatsAppRecipient(targetEmp);
       if (recipient) {
-        const planName = plan === 'PRO_149' ? '⭐ Pro Suite (₹149/mo)' : '🟢 Standard Plan (₹99/mo)';
+        const planName = plan === 'PRO_149' ? '⭐ Pro Suite (₹149 / 3 Months)' : '🟢 Standard Plan (₹99/mo)';
         const expiryFormatted = new Date(validUntil).toLocaleDateString('en-IN', {
           day: '2-digit',
           month: 'short',
@@ -1421,7 +1423,7 @@ async function handleCommand(
     }
 
     await sock.sendMessage(from, {
-      text: `✅ *Payment Approved!* 💰\n━━━━━━━━━━━━━━━━━━━━\n• UTR: *${utrArg}*\n• Employee: *${targetEmp ? targetEmp.name : payment.employeeName}*\n• Plan: *${plan === 'PRO_149' ? '⭐ Pro (₹149)' : '🟢 Standard (₹99)'}*\n• Duration: *30 Days*`,
+      text: `✅ *Payment Approved!* 💰\n━━━━━━━━━━━━━━━━━━━━\n• UTR: *${utrArg}*\n• Employee: *${targetEmp ? targetEmp.name : payment.employeeName}*\n• Plan: *${plan === 'PRO_149' ? '⭐ Pro (₹149 / 3 Months)' : '🟢 Standard (₹99)'}*\n• Duration: *${durationDays} Days*`,
     });
     return;
   }
@@ -2073,10 +2075,10 @@ async function handleCommand(
     if (!subEval.isPro) {
       await sock.sendMessage(from, {
         text:
-          `⭐ *Pro Feature Required (₹149/mo)* 🏠\n\n` +
-          `Unlimited Work-From-Home (WFH) GPS Pin mode is available exclusively on the *Pro Plan* (₹149/mo).\n\n` +
+          `⭐ *Pro Feature Required (₹149 / 3 Months)* 🏠\n\n` +
+          `Unlimited Work-From-Home (WFH) GPS Pin mode is available exclusively on the *Pro Plan* (₹149 for 3 Months).\n\n` +
           `Your current plan: *Standard (₹99/mo)*\n\n` +
-          `👉 Reply *upgrade* or *sub* to switch to Pro for ₹149/mo and unlock WFH mode!`,
+          `👉 Reply *upgrade* or *sub* to switch to Pro for ₹149 (3 Months) and unlock WFH mode!`,
       });
       return;
     }
@@ -2248,10 +2250,10 @@ async function handleCommand(
     if (!subEval.isPro) {
       await sock.sendMessage(from, {
         text:
-          `⭐ *Pro Feature Required (₹149/mo)* ⚡\n\n` +
-          `Missed attendance auto-regularization is available exclusively on the *Pro Plan* (₹149/mo).\n\n` +
+          `⭐ *Pro Feature Required (₹149 / 3 Months)* ⚡\n\n` +
+          `Missed attendance auto-regularization is available exclusively on the *Pro Plan* (₹149 for 3 Months).\n\n` +
           `Your current plan: *Standard (₹99/mo)*\n\n` +
-          `👉 Reply *upgrade* or *sub* to switch to Pro for ₹149/mo and unlock 1-tap regularization!`,
+          `👉 Reply *upgrade* or *sub* to switch to Pro for ₹149 (3 Months) and unlock 1-tap regularization!`,
       });
       return;
     }

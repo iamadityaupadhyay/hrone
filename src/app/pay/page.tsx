@@ -153,7 +153,7 @@ function PaymentCheckoutContent() {
             <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800 text-left text-xs space-y-1.5 font-mono">
               <div className="flex justify-between">
                 <span className="text-zinc-500">Plan:</span>
-                <span className="text-zinc-200 font-bold">{selectedPlan === 149 ? '⭐ Pro Suite' : '🟢 Standard'}</span>
+                <span className="text-zinc-200 font-bold">{selectedPlan === 149 ? '⭐ Pro Suite (3 Months)' : '🟢 Standard (1 Month)'}</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500">Amount Paid:</span>
@@ -268,7 +268,7 @@ function PaymentCheckoutContent() {
                   </ul>
                 </div>
 
-                {/* Option 2: Pro Suite (₹149) */}
+                {/* Option 2: Pro Suite (₹149 - 3 Months) */}
                 <div
                   onClick={() => setSelectedPlan(149)}
                   className={`p-5 rounded-2xl border cursor-pointer transition-all relative ${
@@ -278,19 +278,19 @@ function PaymentCheckoutContent() {
                   }`}
                 >
                   <div className="absolute -top-2.5 right-4 px-2 py-0.5 rounded-full text-[10px] font-bold font-mono bg-purple-500 text-white shadow-sm flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" /> RECOMMENDED
+                    <Sparkles className="w-3 h-3" /> BEST VALUE • 3 MONTHS
                   </div>
 
                   <div className="flex items-start justify-between">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-bold text-base text-zinc-100">⭐ Pro Suite</span>
+                        <span className="font-bold text-base text-zinc-100">⭐ Pro Suite (3 Months)</span>
                       </div>
-                      <p className="text-xs text-zinc-400 mt-1">Everything in Standard + Exclusive Pro Features</p>
+                      <p className="text-xs text-zinc-400 mt-1">Full 3-Month Access + Exclusive Pro Features</p>
                     </div>
                     <div className="text-right">
                       <div className="text-xl font-bold font-mono text-purple-400">₹149</div>
-                      <span className="text-[11px] text-zinc-500 font-mono">per month</span>
+                      <span className="text-[11px] text-purple-300 font-mono font-medium">for 3 months</span>
                     </div>
                   </div>
 
