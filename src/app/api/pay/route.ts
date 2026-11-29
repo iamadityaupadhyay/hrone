@@ -6,6 +6,7 @@ import { getAllEmployees } from '@/lib/db/employees';
 import { sendWhatsAppNotification } from '@/whatsapp/bot';
 import { resolveWhatsAppRecipient } from '@/lib/whatsapp/recipient';
 import { EmployeeProfile } from '@/lib/types/employee';
+import { resolvePlan } from '@/lib/config/plans';
 
 export const dynamic = 'force-dynamic';
 
@@ -30,9 +31,10 @@ export async function GET(req: NextRequest) {
         )
       : null;
 
-    const amount = planParam === '99' ? 99 : 149;
-    const planType = amount === 149 ? 'PRO_149' : 'BASIC_99';
-    const planName = amount === 149 ? 'Pro (3 Months)' : 'Pro (1 Month)';
+    const targetPlan = resolvePlan(planParam);
+    const amount = targetPlan.price;
+    const planType = targetPlan.id;
+    const planName = targetPlan.name;
 
     const note = employee
       ? `HROne-${employee.employeeId}-${amount}`
@@ -110,11 +112,12 @@ export async function POST(req: NextRequest) {
       ? allEmps.find((e) => e.employeeId.toString() === String(employeeId))
       : null;
 
+    const planDef = resolvePlan(plan || amount);
     const paymentDoc = {
       employeeId: employee ? employee.employeeId : null,
       employeeName: employee ? employee.name : (senderName || 'Anonymous'),
-      plan,
-      amount: Number(amount) || (plan === 'PRO_149' ? 149 : 99),
+      plan: planDef.id,
+      amount: planDef.price,
       utr: cleanUtr,
       status: 'PENDING',
       method: 'UPI',
@@ -128,7 +131,7 @@ export async function POST(req: NextRequest) {
     if (adminEmp) {
       const adminRecipient = resolveWhatsAppRecipient(adminEmp);
       if (adminRecipient) {
-        const planBadge = plan === 'PRO_149' ? '⭐ Pro (3 Months - ₹149)' : '⭐ Pro (1 Month - ₹99)';
+        const planBadge = `${planDef.name} (${planDef.durationLabel} - ₹${planDef.price})`;
         const adminMsg =
           `🔔 *New Subscription Payment Received!* 💰\n` +
           `━━━━━━━━━━━━━━━━━━━━\n` +

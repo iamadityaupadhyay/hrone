@@ -3,6 +3,7 @@ import { getDatabase } from '@/lib/mongodb';
 import { getAllEmployees } from '@/lib/db/employees';
 import { sendWhatsAppNotification } from '@/whatsapp/bot';
 import { resolveWhatsAppRecipient } from '@/lib/whatsapp/recipient';
+import { resolvePlan } from '@/lib/config/plans';
 import { ObjectId } from 'mongodb';
 
 export const dynamic = 'force-dynamic';
@@ -61,10 +62,10 @@ export async function POST(req: NextRequest) {
     }
 
     // Action: APPROVE
-    const plan = payment.plan || 'PRO_149';
-    const defaultDurationDays = plan === 'PRO_149' ? 90 : 30;
-    const durationDays = Number(days) || defaultDurationDays;
+    const planDef = resolvePlan(payment.plan || payment.amount);
+    const durationDays = Number(days) || planDef.durationDays;
     const validUntil = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+    const plan = planDef.id;
 
     await db.collection('subscription_payments').updateOne(
       { _id: payment._id },
@@ -107,7 +108,7 @@ export async function POST(req: NextRequest) {
       // Notify employee on WhatsApp
       const recipient = resolveWhatsAppRecipient(targetEmp);
       if (recipient) {
-        const planName = plan === 'PRO_149' ? '⭐ Pro (3 Months - ₹149)' : '⭐ Pro (1 Month - ₹99)';
+        const planName = `${planDef.name} (₹${planDef.price} / ${planDef.durationLabel})`;
         const expiryFormatted = new Date(validUntil).toLocaleDateString('en-IN', {
           day: '2-digit',
           month: 'short',

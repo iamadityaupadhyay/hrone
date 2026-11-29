@@ -28,6 +28,7 @@ import { EmployeeProfile } from '../lib/types/employee';
 import { DEFAULT_SCHEDULE_CONFIG } from '../lib/config/schedule';
 import { resolveSubscription, formatSubscriptionMessage, isSubscriptionEnforced } from '../lib/subscription';
 import { getSubscriptionSettings } from '../lib/db/settings';
+import { resolvePlan, ALL_PLANS } from '../lib/config/plans';
 
 const AUTH_DIR = path.resolve(process.cwd(), '.whatsapp_auth');
 let sock: WASocket | null = null;
@@ -1241,11 +1242,11 @@ async function handleCommand(
       return;
     }
 
-    const plan = planArg === '99' || planArg === 'basic' ? 'BASIC_99' : 'PRO_149';
-    const defaultDays = plan === 'PRO_149' ? 90 : 30;
-    const days = parseInt(daysArg || String(defaultDays), 10) || defaultDays;
+    const planDef = resolvePlan(planArg);
+    const plan = planDef.id as any;
+    const days = parseInt(daysArg || String(planDef.durationDays), 10) || planDef.durationDays;
     const validUntil = new Date(Date.now() + days * 24 * 60 * 60 * 1000).toISOString();
-    const amount = plan === 'PRO_149' ? 149 : 99;
+    const amount = planDef.price;
 
     const db = await getDatabase();
     await db.collection('employees').updateOne(
@@ -1269,7 +1270,7 @@ async function handleCommand(
       text:
         `✅ *Subscription Activated!* 🎉\n━━━━━━━━━━━━━━━━━━━━\n` +
         `👤 *Employee:* ${target.name} (${target.employeeId})\n` +
-        `📦 *Plan:* ${plan === 'PRO_149' ? '⭐ Pro (3 Months - ₹149)' : '⭐ Pro (1 Month - ₹99)'}\n` +
+        `📦 *Plan:* ${planDef.name} (₹${planDef.price} / ${planDef.durationLabel})\n` +
         `📅 *Duration:* ${days} days\n` +
         `⏳ *Valid Until:* ${new Date(validUntil).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}`,
     });
@@ -1283,7 +1284,7 @@ async function handleCommand(
         await sock.sendMessage(empRecipient, {
           text:
             `🎉 *Your Attendance Subscription is Activated!* 🚀\n━━━━━━━━━━━━━━━━━━━━\n` +
-            `• *Plan:* ${plan === 'PRO_149' ? '⭐ Pro Plan (3 Months - ₹149)' : '⭐ Pro Plan (1 Month - ₹99)'}\n` +
+            `• *Plan:* ${planDef.name} (₹${planDef.price} / ${planDef.durationLabel})\n` +
             `• *Valid Until:* ${new Date(validUntil).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}\n\n` +
             `Thank you for your payment! All features are unlocked.\n👉 Reply *sub* or *status* anytime.`,
         });
@@ -1369,9 +1370,10 @@ async function handleCommand(
 
     const now = new Date();
     const nowIso = now.toISOString();
-    const plan = payment.plan || 'PRO_149';
-    const durationDays = plan === 'PRO_149' ? 90 : 30;
+    const planDef = resolvePlan(payment.plan || payment.amount);
+    const durationDays = planDef.durationDays;
     const validUntil = new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
+    const plan = planDef.id;
 
     await db.collection('subscription_payments').updateOne(
       { _id: payment._id },
@@ -1395,7 +1397,7 @@ async function handleCommand(
               status: 'ACTIVE',
               validUntil,
               activatedAt: nowIso,
-              amountPaid: payment.amount || (plan === 'PRO_149' ? 149 : 99),
+              amountPaid: payment.amount || planDef.price,
               isComped: false,
             },
             updatedAt: nowIso,
@@ -1406,7 +1408,7 @@ async function handleCommand(
       // Notify employee
       const recipient = resolveWhatsAppRecipient(targetEmp);
       if (recipient) {
-        const planName = plan === 'PRO_149' ? '⭐ Pro (3 Months - ₹149)' : '⭐ Pro (1 Month - ₹99)';
+        const planName = `${planDef.name} (₹${planDef.price} / ${planDef.durationLabel})`;
         const expiryFormatted = new Date(validUntil).toLocaleDateString('en-IN', {
           day: '2-digit',
           month: 'short',
@@ -1423,7 +1425,7 @@ async function handleCommand(
     }
 
     await sock.sendMessage(from, {
-      text: `✅ *Payment Approved!* 💰\n━━━━━━━━━━━━━━━━━━━━\n• UTR: *${utrArg}*\n• Employee: *${targetEmp ? targetEmp.name : payment.employeeName}*\n• Plan: *${plan === 'PRO_149' ? '⭐ Pro (3 Months - ₹149)' : '⭐ Pro (1 Month - ₹99)'}*\n• Duration: *${durationDays} Days*`,
+      text: `✅ *Payment Approved!* 💰\n━━━━━━━━━━━━━━━━━━━━\n• UTR: *${utrArg}*\n• Employee: *${targetEmp ? targetEmp.name : payment.employeeName}*\n• Plan: *${planDef.name} (₹${planDef.price} / ${planDef.durationLabel})*\n• Duration: *${durationDays} Days*`,
     });
     return;
   }

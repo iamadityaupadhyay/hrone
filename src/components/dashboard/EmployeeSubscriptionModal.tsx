@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import { CreditCard, X, Check, AlertCircle, RefreshCw, Sparkles, Shield, Clock } from 'lucide-react';
 import { EmployeeProfile, SubscriptionPlan, SubscriptionStatus } from '@/lib/types/employee';
+import { ALL_PLANS } from '@/lib/config/plans';
 
 interface EmployeeSubscriptionModalProps {
   isOpen: boolean;
@@ -127,41 +128,26 @@ export function EmployeeSubscriptionModal({
               Select Subscription Plan
             </label>
             <div className="grid grid-cols-2 gap-3">
-              <button
-                type="button"
-                onClick={() => setPlan('BASIC_99')}
-                className={`p-3.5 rounded-xl border text-left transition-all ${
-                  plan === 'BASIC_99'
-                    ? 'bg-purple-500/10 border-purple-500/40 shadow-sm ring-1 ring-purple-500/30'
-                    : 'bg-zinc-950/40 border-zinc-800 hover:border-zinc-700'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-xs text-purple-400">⭐ Pro (1 Month)</span>
-                  <span className="font-mono text-xs font-bold text-zinc-200">₹99/mo</span>
-                </div>
-                <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
-                  Full Pro: Autopilot, WFH GPS Pin Mode & Attendance Auto-Regularize (30 Days).
-                </p>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setPlan('PRO_149')}
-                className={`p-3.5 rounded-xl border text-left transition-all ${
-                  plan === 'PRO_149'
-                    ? 'bg-purple-500/10 border-purple-500/40 shadow-sm ring-1 ring-purple-500/30'
-                    : 'bg-zinc-950/40 border-zinc-800 hover:border-zinc-700'
-                }`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="font-semibold text-xs text-purple-400">⭐ Pro (3 Months)</span>
-                  <span className="font-mono text-xs font-bold text-zinc-200">₹149 / 3 mos</span>
-                </div>
-                <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
-                  Full Pro: 90 Days Coverage + Priority sliding token auto-refresh queue.
-                </p>
-              </button>
+              {ALL_PLANS.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setPlan(p.id as SubscriptionPlan)}
+                  className={`p-3.5 rounded-xl border text-left transition-all ${
+                    plan === p.id
+                      ? 'bg-purple-500/10 border-purple-500/40 shadow-sm ring-1 ring-purple-500/30'
+                      : 'bg-zinc-950/40 border-zinc-800 hover:border-zinc-700'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-xs text-purple-400">{p.name}</span>
+                    <span className="font-mono text-xs font-bold text-zinc-200">₹{p.price} / {p.durationLabel}</span>
+                  </div>
+                  <p className="text-[11px] text-zinc-400 mt-1 leading-snug">
+                    {p.tagline}
+                  </p>
+                </button>
+              ))}
             </div>
           </div>
 

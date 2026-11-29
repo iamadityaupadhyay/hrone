@@ -4,6 +4,7 @@ import { getEmployeeById } from '@/lib/db/employees';
 import { sendWhatsAppNotification } from '@/whatsapp/bot';
 import { resolveWhatsAppRecipient } from '@/lib/whatsapp/recipient';
 import { SubscriptionPlan, SubscriptionStatus, EmployeeProfile } from '@/lib/types/employee';
+import { resolvePlan } from '@/lib/config/plans';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,14 +16,15 @@ export async function POST(
     const { id } = await context.params;
     const body = await req.json();
     const {
-      plan = 'PRO_149' as SubscriptionPlan,
       status = 'ACTIVE' as SubscriptionStatus,
       durationDays: customDays,
       isComped = false,
       notifyWhatsApp = true,
     } = body;
 
-    const durationDays = customDays ? Number(customDays) : (plan === 'PRO_149' ? 90 : 30);
+    const planDef = resolvePlan(body.plan);
+    const plan = planDef.id as SubscriptionPlan;
+    const durationDays = customDays ? Number(customDays) : planDef.durationDays;
 
     const db = await getDatabase();
     const allEmps = await db.collection('employees').find({}).toArray();
@@ -42,7 +44,7 @@ export async function POST(
       ? '2099-12-31T23:59:59.000Z'
       : new Date(now.getTime() + durationDays * 24 * 60 * 60 * 1000).toISOString();
 
-    const amountPaid = isComped ? 0 : plan === 'PRO_149' ? 149 : 99;
+    const amountPaid = isComped ? 0 : planDef.price;
 
     const subscriptionData = {
       plan,
@@ -65,7 +67,7 @@ export async function POST(
 
     // Optionally notify employee on WhatsApp
     if (notifyWhatsApp) {
-      const planName = plan === 'PRO_149' ? '⭐ Pro (3 Months - ₹149)' : '⭐ Pro (1 Month - ₹99)';
+      const planName = `${planDef.name} (₹${planDef.price} / ${planDef.durationLabel})`;
       const expiryFormatted = isComped
         ? 'Permanent VIP Lifetime Pass'
         : new Date(validUntil).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });

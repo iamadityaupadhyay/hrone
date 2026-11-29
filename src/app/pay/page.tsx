@@ -17,6 +17,8 @@ import {
   ExternalLink,
 } from 'lucide-react';
 
+import { ALL_PLANS, resolvePlan } from '@/lib/config/plans';
+
 interface GatewayData {
   upiId: string;
   upiName: string;
@@ -90,8 +92,8 @@ function PaymentCheckoutContent() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           employeeId: employee?.id || (empInput ? Number(empInput) || null : null),
-          plan: selectedPlan === 149 ? 'PRO_149' : 'BASIC_99',
-          amount: selectedPlan,
+          plan: resolvePlan(selectedPlan).id,
+          amount: resolvePlan(selectedPlan).price,
           utr: utrInput.trim(),
           senderName: employee?.name || 'Web Checkout',
         }),
@@ -153,7 +155,7 @@ function PaymentCheckoutContent() {
             <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800 text-left text-xs space-y-1.5 font-mono">
               <div className="flex justify-between">
                 <span className="text-zinc-500">Plan:</span>
-                <span className="text-zinc-200 font-bold">{selectedPlan === 149 ? '⭐ Pro (3 Months)' : '⭐ Pro (1 Month)'}</span>
+                <span className="text-zinc-200 font-bold">{resolvePlan(selectedPlan).name} ({resolvePlan(selectedPlan).durationLabel})</span>
               </div>
               <div className="flex justify-between">
                 <span className="text-zinc-500">Amount Paid:</span>
@@ -216,103 +218,51 @@ function PaymentCheckoutContent() {
                 )}
               </div>
 
-              {/* Tier Selection */}
+              {/* Tier Selection - Dynamically rendered from ALL_PLANS */}
               <div className="space-y-3">
                 <h2 className="text-xs font-semibold text-zinc-400 uppercase tracking-wider">
                   Select Your Plan
                 </h2>
 
-                {/* Option 1: Pro Monthly (₹99 - 1 Month) */}
-                <div
-                  onClick={() => setSelectedPlan(99)}
-                  className={`p-5 rounded-2xl border cursor-pointer transition-all relative ${
-                    selectedPlan === 99
-                      ? 'bg-purple-950/20 border-purple-500/50 shadow-md ring-1 ring-purple-500/30'
-                      : 'bg-zinc-900/60 border-zinc-800 hover:border-zinc-700'
-                  }`}
-                >
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-base text-zinc-100">⭐ Pro (1 Month)</span>
+                {ALL_PLANS.map((plan) => (
+                  <div
+                    key={plan.id}
+                    onClick={() => setSelectedPlan(plan.price as 99 | 149)}
+                    className={`p-5 rounded-2xl border cursor-pointer transition-all relative ${
+                      selectedPlan === plan.price
+                        ? 'bg-purple-950/20 border-purple-500/50 shadow-md ring-1 ring-purple-500/30'
+                        : 'bg-zinc-900/60 border-zinc-800 hover:border-zinc-700'
+                    }`}
+                  >
+                    {plan.isPopular && (
+                      <div className="absolute -top-2.5 right-4 px-2 py-0.5 rounded-full text-[10px] font-bold font-mono bg-purple-500 text-white shadow-sm flex items-center gap-1">
+                        <Sparkles className="w-3 h-3" /> BEST VALUE • SAVE 50%
                       </div>
-                      <p className="text-xs text-zinc-400 mt-1">Full Pro suite: Autopilot, WFH Mode & Regularization</p>
-                    </div>
-                    <div className="text-right">
-                      <div className="text-xl font-bold font-mono text-purple-400">₹99</div>
-                      <span className="text-[11px] text-zinc-500 font-mono">for 1 month</span>
-                    </div>
-                  </div>
+                    )}
 
-                  <ul className="mt-3 pt-3 border-t border-zinc-800/80 text-xs text-zinc-300 space-y-1.5">
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                      <span>Daily Automated Check-In & Check-Out</span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                      <strong className="text-white">🏠 Unlimited WFH Location Pin Mode</strong>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                      <strong className="text-white">⚡ Missed Punch Auto-Regularization</strong>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                      <span>Saturday Remote Punching & Official Holidays Pause</span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                      <span>WhatsApp Live Punch Cards & Session Refresh</span>
-                    </li>
-                  </ul>
-                </div>
-
-                {/* Option 2: Pro Suite (₹149 - 3 Months) */}
-                <div
-                  onClick={() => setSelectedPlan(149)}
-                  className={`p-5 rounded-2xl border cursor-pointer transition-all relative ${
-                    selectedPlan === 149
-                      ? 'bg-purple-950/20 border-purple-500/50 shadow-md ring-1 ring-purple-500/30'
-                      : 'bg-zinc-900/60 border-zinc-800 hover:border-zinc-700'
-                  }`}
-                >
-                  <div className="absolute -top-2.5 right-4 px-2 py-0.5 rounded-full text-[10px] font-bold font-mono bg-purple-500 text-white shadow-sm flex items-center gap-1">
-                    <Sparkles className="w-3 h-3" /> BEST VALUE • SAVE 50%
-                  </div>
-
-                  <div className="flex items-start justify-between">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-bold text-base text-zinc-100">⭐ Pro (3 Months)</span>
+                    <div className="flex items-start justify-between">
+                      <div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-bold text-base text-zinc-100">{plan.name}</span>
+                        </div>
+                        <p className="text-xs text-zinc-400 mt-1">{plan.tagline}</p>
                       </div>
-                      <p className="text-xs text-zinc-400 mt-1">Full 3-Month Access (90 Days) • Save ₹148</p>
+                      <div className="text-right">
+                        <div className="text-xl font-bold font-mono text-purple-400">₹{plan.price}</div>
+                        <span className="text-[11px] text-purple-300 font-mono font-medium">for {plan.durationLabel}</span>
+                      </div>
                     </div>
-                    <div className="text-right">
-                      <div className="text-xl font-bold font-mono text-purple-400">₹149</div>
-                      <span className="text-[11px] text-purple-300 font-mono font-medium">for 3 months</span>
-                    </div>
-                  </div>
 
-                  <ul className="mt-3 pt-3 border-t border-zinc-800/80 text-xs text-zinc-300 space-y-1.5">
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                      <span>Everything included in Standard (₹99)</span>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                      <strong className="text-white">🏠 Unlimited WFH Location Pin Mode</strong>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                      <strong className="text-white">⚡ Missed Punch Auto-Regularization</strong>
-                    </li>
-                    <li className="flex items-center gap-2">
-                      <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
-                      <span>Priority sliding token auto-refresh queue</span>
-                    </li>
-                  </ul>
-                </div>
+                    <ul className="mt-3 pt-3 border-t border-zinc-800/80 text-xs text-zinc-300 space-y-1.5">
+                      {plan.features.map((feat, idx) => (
+                        <li key={idx} className="flex items-center gap-2">
+                          <CheckCircle2 className="w-3.5 h-3.5 text-purple-400 shrink-0" />
+                          <span>{feat}</span>
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
               </div>
             </div>
 

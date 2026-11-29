@@ -1,4 +1,7 @@
 import { EmployeeProfile, EmployeeSubscription, SubscriptionPlan, SubscriptionStatus } from '@/lib/types/employee';
+import { ALL_PLANS, resolvePlan, SUBSCRIPTION_PLANS } from '@/lib/config/plans';
+
+export { ALL_PLANS, resolvePlan, SUBSCRIPTION_PLANS } from '@/lib/config/plans';
 
 export interface SubscriptionEvaluation {
   status: SubscriptionStatus;
@@ -10,9 +13,9 @@ export interface SubscriptionEvaluation {
   isComped: boolean;
 }
 
-export const PLAN_PRICES = {
-  BASIC_99: 99,
-  PRO_149: 149,
+export const PLAN_PRICES: Record<string, number> = {
+  BASIC_99: SUBSCRIPTION_PLANS.PRO_1M.price,
+  PRO_149: SUBSCRIPTION_PLANS.PRO_3M.price,
 };
 
 // Global enforcement state (default: FALSE = DEACTIVATED / Free access for all)
