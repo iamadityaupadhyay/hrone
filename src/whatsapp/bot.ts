@@ -2,6 +2,7 @@ import makeWASocket, {
   DisconnectReason,
   useMultiFileAuthState,
   fetchLatestBaileysVersion,
+  fetchLatestWaWebVersion,
   Browsers,
   WASocket,
 } from '@whiskeysockets/baileys';
@@ -32,6 +33,11 @@ import { resolvePlan, ALL_PLANS } from '../lib/config/plans';
 
 const AUTH_DIR = path.resolve(process.cwd(), '.whatsapp_auth');
 let sock: WASocket | null = null;
+let isSocketOpen = false;
+let isStartingSocket = false;
+let hasRestoredAuthFromMongo = false;
+let reconnectAttempts = 0;
+let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
 
 interface PendingLoginState {
   step: 'AWAITING_USERNAME' | 'AWAITING_PASSWORD';
@@ -69,7 +75,7 @@ const pendingHomeLocations = new Map<string, PendingHomeLocationState>();
 
 export function getWhatsAppBotStatus() {
   return {
-    connected: sock !== null && !!sock.user,
+    connected: isSocketOpen && sock !== null && !!sock.user,
     userJid: sock?.user?.id || null,
     userName: sock?.user?.name || null,
   };
@@ -2360,179 +2366,234 @@ async function syncAuthToMongoDB() {
 }
 
 /**
+ * Resolve the latest live WhatsApp Web version (avoiding stale Baileys defaults that cause 405 Connection Failure)
+ */
+async function resolveWhatsAppVersion(): Promise<[number, number, number]> {
+  try {
+    const waWeb = await fetchLatestWaWebVersion({});
+    if (waWeb?.version && waWeb.isLatest) {
+      return waWeb.version;
+    }
+  } catch (err) {
+    console.warn('[WhatsApp Bot] fetchLatestWaWebVersion failed, falling back:', err);
+  }
+  const fallback = await fetchLatestBaileysVersion();
+  return fallback.version;
+}
+
+/**
  * Start the WhatsApp Bot Socket
  */
 export async function startWhatsAppBot() {
-  if (!fs.existsSync(AUTH_DIR)) {
-    fs.mkdirSync(AUTH_DIR, { recursive: true });
+  if (isStartingSocket) {
+    return sock;
   }
+  isStartingSocket = true;
 
-  // Restore any previous session from MongoDB first
-  await syncAuthFromMongoDB();
-
-  const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
-  const { version } = await fetchLatestBaileysVersion();
-
-  sock = makeWASocket({
-    version,
-    auth: state,
-    logger: pino({ level: 'silent' }),
-    printQRInTerminal: false,
-    browser: Browsers.macOS('Desktop'),
-    syncFullHistory: false,
-  });
-
-  sock.ev.on('creds.update', async () => {
-    await saveCreds();
-    await syncAuthToMongoDB();
-  });
-
-  sock.ev.on('connection.update', async (update) => {
-    const { connection, lastDisconnect, qr } = update;
-
-    if (qr) {
-      console.log('\n======================================================');
-      console.log('📱 SCAN THIS QR CODE WITH YOUR WHATSAPP TO LINK BOT:');
-      console.log('WhatsApp > Settings / Menu > Linked Devices > Link a Device');
-      console.log('======================================================\n');
-      qrcode.generate(qr, { small: true });
-      console.log('\n======================================================\n');
-
-      try {
-        const qrDataUrl = await QRCode.toDataURL(qr, { margin: 2, scale: 6 });
-        const db = await getDatabase();
-        await db.collection('whatsapp_session').updateOne(
-          { _id: 'current_session' as unknown as import('mongodb').ObjectId },
-          {
-            $set: {
-              status: 'PAIRING',
-              qrDataUrl,
-              updatedAt: new Date().toISOString(),
-            },
-          },
-          { upsert: true }
-        );
-      } catch (err) {
-        console.error('[WhatsApp Bot] Failed to save QR to MongoDB:', err);
-      }
+  try {
+    if (reconnectTimer) {
+      clearTimeout(reconnectTimer);
+      reconnectTimer = null;
     }
 
-    if (connection === 'close') {
-      const shouldReconnect =
-        (lastDisconnect?.error as Boom)?.output?.statusCode !== DisconnectReason.loggedOut;
+    if (!fs.existsSync(AUTH_DIR)) {
+      fs.mkdirSync(AUTH_DIR, { recursive: true });
+    }
 
-      console.log(
-        `[WhatsApp Bot] Connection closed. Reason: ${(lastDisconnect?.error as Boom)?.message || 'Unknown'}. Reconnecting: ${shouldReconnect}`
-      );
+    // Only restore session from MongoDB on cold boot (or if local creds.json is missing)
+    if (!hasRestoredAuthFromMongo || !fs.existsSync(path.join(AUTH_DIR, 'creds.json'))) {
+      await syncAuthFromMongoDB();
+      hasRestoredAuthFromMongo = true;
+    }
 
-      try {
-        const db = await getDatabase();
-        await db.collection('whatsapp_session').updateOne(
-          { _id: 'current_session' as unknown as import('mongodb').ObjectId },
-          {
-            $set: {
-              status: 'DISCONNECTED',
-              qrDataUrl: null,
-              updatedAt: new Date().toISOString(),
+    const { state, saveCreds } = await useMultiFileAuthState(AUTH_DIR);
+    const version = await resolveWhatsAppVersion();
+    console.log(`[WhatsApp Bot] Connecting using WA Web v${version.join('.')}...`);
+
+    const activeSock = makeWASocket({
+      version,
+      auth: state,
+      logger: pino({ level: 'silent' }),
+      printQRInTerminal: false,
+      browser: Browsers.macOS('Desktop'),
+      syncFullHistory: false,
+    });
+    sock = activeSock;
+
+    activeSock.ev.on('creds.update', async () => {
+      await saveCreds();
+      await syncAuthToMongoDB();
+    });
+
+    activeSock.ev.on('connection.update', async (update) => {
+      // Ignore stale events from a replaced socket
+      if (sock !== activeSock) return;
+
+      const { connection, lastDisconnect, qr } = update;
+
+      if (qr) {
+        console.log('\n======================================================');
+        console.log('📱 SCAN THIS QR CODE WITH YOUR WHATSAPP TO LINK BOT:');
+        console.log('WhatsApp > Settings / Menu > Linked Devices > Link a Device');
+        console.log('======================================================\n');
+        qrcode.generate(qr, { small: true });
+        console.log('\n======================================================\n');
+
+        try {
+          const qrDataUrl = await QRCode.toDataURL(qr, { margin: 2, scale: 6 });
+          const db = await getDatabase();
+          await db.collection('whatsapp_session').updateOne(
+            { _id: 'current_session' as unknown as import('mongodb').ObjectId },
+            {
+              $set: {
+                status: 'PAIRING',
+                qrDataUrl,
+                updatedAt: new Date().toISOString(),
+              },
             },
-          },
-          { upsert: true }
-        );
-      } catch (err) {
-        // ignore
+            { upsert: true }
+          );
+        } catch (err) {
+          console.error('[WhatsApp Bot] Failed to save QR to MongoDB:', err);
+        }
       }
 
-      if (shouldReconnect) {
-        setTimeout(startWhatsAppBot, 3000);
-      } else {
-        console.log('[WhatsApp Bot] Logged out. Clearing auth store...');
+      if (connection === 'close') {
+        isSocketOpen = false;
+        const boomErr = lastDisconnect?.error as Boom | undefined;
+        const statusCode = boomErr?.output?.statusCode;
+        const errData = boomErr?.data ? ` data=${JSON.stringify(boomErr.data)}` : '';
+        const shouldReconnect = statusCode !== DisconnectReason.loggedOut;
+
+        console.log(
+          `[WhatsApp Bot] Connection closed. Reason: ${boomErr?.message || 'Unknown'} (status=${statusCode ?? 'unknown'}${errData}). Reconnecting: ${shouldReconnect}`
+        );
+
         try {
           const db = await getDatabase();
-          await db.collection('whatsapp_auth_store').deleteMany({});
-          if (fs.existsSync(AUTH_DIR)) fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+          await db.collection('whatsapp_session').updateOne(
+            { _id: 'current_session' as unknown as import('mongodb').ObjectId },
+            {
+              $set: {
+                status: 'DISCONNECTED',
+                qrDataUrl: null,
+                updatedAt: new Date().toISOString(),
+              },
+            },
+            { upsert: true }
+          );
         } catch {
           // ignore
         }
-      }
-    } else if (connection === 'open') {
-      console.log('\n✅ [WhatsApp Bot] Connected successfully to WhatsApp!');
-      console.log('🤖 Send "help" to this number from any chat to interact.\n');
 
-      try {
-        const db = await getDatabase();
-        const userJid = sock?.user?.id || '';
-        const phoneNumber = userJid.split(':')[0] || userJid.split('@')[0];
-        await db.collection('whatsapp_session').updateOne(
-          { _id: 'current_session' as unknown as import('mongodb').ObjectId },
-          {
-            $set: {
-              status: 'CONNECTED',
-              phoneNumber: phoneNumber ? `+${phoneNumber}` : 'Connected',
-              qrDataUrl: null,
-              updatedAt: new Date().toISOString(),
+        if (shouldReconnect) {
+          reconnectAttempts += 1;
+          const delayMs = Math.min(30000, 3000 * Math.pow(2, Math.min(reconnectAttempts - 1, 4)));
+          console.log(`[WhatsApp Bot] Scheduling reconnect #${reconnectAttempts} in ${delayMs / 1000}s...`);
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            startWhatsAppBot().catch((err) => console.error('[WhatsApp Bot] Reconnect error:', err));
+          }, delayMs);
+        } else {
+          console.log('[WhatsApp Bot] Logged out (401). Clearing auth store and requesting fresh QR...');
+          hasRestoredAuthFromMongo = false;
+          try {
+            const db = await getDatabase();
+            await db.collection('whatsapp_auth_store').deleteMany({});
+            if (fs.existsSync(AUTH_DIR)) fs.rmSync(AUTH_DIR, { recursive: true, force: true });
+          } catch {
+            // ignore
+          }
+          reconnectTimer = setTimeout(() => {
+            reconnectTimer = null;
+            startWhatsAppBot().catch((err) => console.error('[WhatsApp Bot] Fresh QR restart error:', err));
+          }, 3000);
+        }
+      } else if (connection === 'open') {
+        isSocketOpen = true;
+        reconnectAttempts = 0;
+        console.log('\n✅ [WhatsApp Bot] Connected successfully to WhatsApp!');
+        console.log('🤖 Send "help" to this number from any chat to interact.\n');
+
+        try {
+          const db = await getDatabase();
+          const userJid = activeSock?.user?.id || '';
+          const phoneNumber = userJid.split(':')[0] || userJid.split('@')[0];
+          await db.collection('whatsapp_session').updateOne(
+            { _id: 'current_session' as unknown as import('mongodb').ObjectId },
+            {
+              $set: {
+                status: 'CONNECTED',
+                phoneNumber: phoneNumber ? `+${phoneNumber}` : 'Connected',
+                qrDataUrl: null,
+                updatedAt: new Date().toISOString(),
+              },
             },
-          },
-          { upsert: true }
-        );
-      } catch (err) {
-        console.error('[WhatsApp Bot] Failed to save connected state to DB:', err);
-      }
-    }
-  });
-
-  // Listen for incoming messages
-  sock.ev.on('messages.upsert', async (m) => {
-    if (m.type !== 'notify') return;
-
-    for (const msg of m.messages) {
-      // Ignore messages sent by the bot itself
-      if (msg.key.fromMe) continue;
-      // Don't respond to status broadcasts
-      if (msg.key.remoteJid === 'status@broadcast') continue;
-      // Don't respond in group chats (attendance commands are 1-on-1 private only)
-      if (msg.key.remoteJid?.endsWith('@g.us')) continue;
-
-      const from = msg.key.remoteJid;
-      if (!from) continue;
-
-      // Extract text content or location message
-      const locMsg = msg.message?.locationMessage || msg.message?.liveLocationMessage;
-      let text =
-        msg.message?.conversation ||
-        msg.message?.extendedTextMessage?.text ||
-        '';
-
-      let locationData: WhatsAppLocationData | undefined;
-      if (
-        locMsg &&
-        typeof locMsg.degreesLatitude === 'number' &&
-        typeof locMsg.degreesLongitude === 'number'
-      ) {
-        const regularLoc = locMsg as { name?: string | null; address?: string | null; accuracyInMeters?: number | null };
-        locationData = {
-          latitude: locMsg.degreesLatitude,
-          longitude: locMsg.degreesLongitude,
-          name: regularLoc.name || undefined,
-          address: regularLoc.address || undefined,
-          accuracy: regularLoc.accuracyInMeters || undefined,
-        };
-        if (!text) {
-          text = '__LOCATION_PIN__';
+            { upsert: true }
+          );
+        } catch (err) {
+          console.error('[WhatsApp Bot] Failed to save connected state to DB:', err);
         }
       }
+    });
 
-      if (!text && !locationData) continue;
+    // Listen for incoming messages
+    activeSock.ev.on('messages.upsert', async (m) => {
+      if (sock !== activeSock) return;
+      if (m.type !== 'notify') return;
 
-      const senderName = msg.pushName || 'User';
-      try {
-        await handleCommand(from, text, senderName, locationData);
-      } catch (err) {
-        console.error('[WhatsApp Bot] Error handling command:', err);
+      for (const msg of m.messages) {
+        // Ignore messages sent by the bot itself
+        if (msg.key.fromMe) continue;
+        // Don't respond to status broadcasts
+        if (msg.key.remoteJid === 'status@broadcast') continue;
+        // Don't respond in group chats (attendance commands are 1-on-1 private only)
+        if (msg.key.remoteJid?.endsWith('@g.us')) continue;
+
+        const from = msg.key.remoteJid;
+        if (!from) continue;
+
+        // Extract text content or location message
+        const locMsg = msg.message?.locationMessage || msg.message?.liveLocationMessage;
+        let text =
+          msg.message?.conversation ||
+          msg.message?.extendedTextMessage?.text ||
+          '';
+
+        let locationData: WhatsAppLocationData | undefined;
+        if (
+          locMsg &&
+          typeof locMsg.degreesLatitude === 'number' &&
+          typeof locMsg.degreesLongitude === 'number'
+        ) {
+          const regularLoc = locMsg as { name?: string | null; address?: string | null; accuracyInMeters?: number | null };
+          locationData = {
+            latitude: locMsg.degreesLatitude,
+            longitude: locMsg.degreesLongitude,
+            name: regularLoc.name || undefined,
+            address: regularLoc.address || undefined,
+            accuracy: regularLoc.accuracyInMeters || undefined,
+          };
+          if (!text) {
+            text = '__LOCATION_PIN__';
+          }
+        }
+
+        if (!text && !locationData) continue;
+
+        const senderName = msg.pushName || 'User';
+        try {
+          await handleCommand(from, text, senderName, locationData);
+        } catch (err) {
+          console.error('[WhatsApp Bot] Error handling command:', err);
+        }
       }
-    }
-  });
+    });
 
-  return sock;
+    return activeSock;
+  } finally {
+    isStartingSocket = false;
+  }
 }
 
 // Auto-run if executed directly
