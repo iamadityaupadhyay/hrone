@@ -1875,13 +1875,13 @@ async function handleCommand(
     const isSaturday = dayOfWeek === 6;
 
     const holidayLine = holidayCheck.isHoliday ? `• 🌴 Holiday: *${holidayCheck.holidayName}*\n` : '';
-    let locLine = `📍 Office: ${matchedEmp.geoLocation || 'Office'}\n`;
+    let locLine = `Office: ${matchedEmp.geoLocation || 'Office'}\n`;
     if (matchedEmp.homeLocationEnabled && matchedEmp.homeGeoLocation) {
-      locLine = `🏠 *WFH / Home Loc:* 🟢 *Active*\n📍 *Today's Punch Location:* *${matchedEmp.homeGeoLocation}*\n`;
+      locLine = `*WFH / Home Loc:* 🟢 *Active*\n📍 *Today's Punch Location:* *${matchedEmp.homeGeoLocation}*\n`;
     } else if (isSaturday && matchedEmp.saturdayGeoLocation) {
-      locLine = `📍 Today's Punch Location: *${matchedEmp.saturdayGeoLocation}* (Saturday Remote)\n`;
+      locLine = `Today's Punch Location: *${matchedEmp.saturdayGeoLocation}* (Saturday Remote)\n`;
     } else if (isSatEnabled) {
-      locLine += `📍 Saturday Remote: ${matchedEmp.saturdayGeoLocation ? `*${matchedEmp.saturdayGeoLocation}*` : '⚠️ _Not set (share pin 📎)_'}\n`;
+      locLine += `Saturday Remote: ${matchedEmp.saturdayGeoLocation ? `*${matchedEmp.saturdayGeoLocation}*` : '⚠️ _Not set (share pin)_'}\n`;
     }
 
     const adminBadge = isSuperAdmin ? `🛡️ *Role:* Super Admin\n` : '';
