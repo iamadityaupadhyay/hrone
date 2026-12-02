@@ -254,7 +254,27 @@ export async function executePunch(
     }
 
     if (response.ok) {
-      success = true;
+      const payloadObj =
+        typeof responsePayload === 'object' && responsePayload !== null
+          ? (responsePayload as Record<string, unknown>)
+          : null;
+
+      if (payloadObj && 'validationType' in payloadObj) {
+        if (String(payloadObj.validationType) === '0') {
+          success = true;
+        } else {
+          success = false;
+          errorMessage = payloadObj.message
+            ? String(payloadObj.message)
+            : `HROne rejected punch (validationType: ${String(payloadObj.validationType)})`;
+        }
+      } else {
+        success = false;
+        errorMessage =
+          payloadObj && 'message' in payloadObj
+            ? String(payloadObj.message)
+            : 'Unexpected HROne response: missing validationType';
+      }
     } else {
       errorMessage =
         typeof responsePayload === 'object' && responsePayload !== null && 'message' in responsePayload
