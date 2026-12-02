@@ -215,7 +215,7 @@ export async function sendBroadcast(
 
     // Report periodic progress to DB
     if (onProgress && (i % 2 === 0 || i === recipients.length - 1)) {
-      await onProgress(sentCount, failedCount, recipients.length).catch(() => {});
+      await onProgress(sentCount, failedCount, recipients.length).catch(() => { });
     }
 
     // 500ms delay between sends to respect WhatsApp rate limiting
@@ -290,6 +290,16 @@ function formatISTDisplay(timeStr?: string | null): string {
       hour12: true,
     }) + ' IST'
   );
+}
+
+function formatHHMMDisplay(hhmm?: string | null): string {
+  if (!hhmm || !hhmm.includes(':')) return '';
+  const [hourStr, minStr] = hhmm.split(':');
+  const hour = parseInt(hourStr || '0', 10);
+  if (isNaN(hour)) return hhmm;
+  const ampm = hour >= 12 ? 'PM' : 'AM';
+  const displayHour = hour % 12 === 0 ? 12 : hour % 12;
+  return `${displayHour}:${minStr} ${ampm} IST`;
 }
 
 /**
@@ -1059,20 +1069,20 @@ async function handleCommand(
 
     const adminSection = isSuperAdmin
       ? `\n\n🛡️ *Super Admin Fleet Commands:*\n` +
-        `• *fleet* – Fleet status & live counts\n` +
-        `• *subs* – Subscriptions & MRR breakdown\n` +
-        `• *stats* – 11 PM attendance summary\n` +
-        `• *pending in* – Employees who missed check-in\n` +
-        `• *pending out* – Employees who missed check-out\n` +
-        `• *checkin all* – Check-In all pending employees\n` +
-        `• *checkout all* – Check-Out all pending employees\n` +
-        `• *refresh all* – Refresh sliding tokens for all\n` +
-        `• *sync holidays* – Pull latest calendar from HROne\n` +
-        `• *admin errors* – View recent punch/system errors\n` +
-        `• *admin activate <id> [99|149]* – Activate sub\n` +
-        `• *admin comp <id>* – Grant lifetime VIP pass\n` +
-        `• *broadcast <msg>* – Announce to all employees\n` +
-        `• *autopilot on all* / *off all* – Fleet toggle`
+      `• *fleet* – Fleet status & live counts\n` +
+      `• *subs* – Subscriptions & MRR breakdown\n` +
+      `• *stats* – 11 PM attendance summary\n` +
+      `• *pending in* – Employees who missed check-in\n` +
+      `• *pending out* – Employees who missed check-out\n` +
+      `• *checkin all* – Check-In all pending employees\n` +
+      `• *checkout all* – Check-Out all pending employees\n` +
+      `• *refresh all* – Refresh sliding tokens for all\n` +
+      `• *sync holidays* – Pull latest calendar from HROne\n` +
+      `• *admin errors* – View recent punch/system errors\n` +
+      `• *admin activate <id> [99|149]* – Activate sub\n` +
+      `• *admin comp <id>* – Grant lifetime VIP pass\n` +
+      `• *broadcast <msg>* – Announce to all employees\n` +
+      `• *autopilot on all* / *off all* – Fleet toggle`
       : '';
 
     const helpMsg =
@@ -1823,7 +1833,23 @@ async function handleCommand(
     const workingDays = matchedEmp.schedule?.workingDays || [1, 2, 3, 4, 5];
     const isWorkingDay = workingDays.includes(dayOfWeek);
 
-    let inStr = '⏳ Not Punched In';
+    const isAutoPilotOn = matchedEmp.status === 'ACTIVE' && Boolean(matchedEmp.schedule?.active);
+    const checkInMin = matchedEmp.schedule?.checkInMin || DEFAULT_SCHEDULE_CONFIG.checkInMin;
+    const checkInMax = matchedEmp.schedule?.checkInMax || DEFAULT_SCHEDULE_CONFIG.checkInMax;
+    const checkOutMin = matchedEmp.schedule?.checkOutMin || DEFAULT_SCHEDULE_CONFIG.checkOutMin;
+    const checkOutMax = matchedEmp.schedule?.checkOutMax || DEFAULT_SCHEDULE_CONFIG.checkOutMax;
+
+    const plannedInDisplay =
+      isTodayRecord && matchedEmp.todayPunch?.plannedCheckIn
+        ? formatHHMMDisplay(matchedEmp.todayPunch.plannedCheckIn)
+        : `${formatHHMMDisplay(checkInMin).replace(' IST', '')} – ${formatHHMMDisplay(checkInMax)}`;
+
+    const plannedOutDisplay =
+      isTodayRecord && matchedEmp.todayPunch?.plannedCheckOut
+        ? formatHHMMDisplay(matchedEmp.todayPunch.plannedCheckOut)
+        : `${formatHHMMDisplay(checkOutMin).replace(' IST', '')} – ${formatHHMMDisplay(checkOutMax)}`;
+
+    let inStr = isAutoPilotOn ? `⏰ Scheduled: ${plannedInDisplay}` : '⏸️ Auto-Pilot Paused';
     if (holidayCheck.isHoliday) {
       inStr = `🌴 Holiday (${holidayCheck.holidayName})`;
     } else if (!isWorkingDay) {
@@ -1834,7 +1860,7 @@ async function handleCommand(
       inStr = `✅ ${formatISTDisplay(matchedEmp.todayPunch.checkedInAt)}`;
     }
 
-    let outStr = '⏳ Not Punched Out';
+    let outStr = isAutoPilotOn ? `⏰ Scheduled: ${plannedOutDisplay}` : '⏸️ Auto-Pilot Paused';
     if (holidayCheck.isHoliday) {
       outStr = `🌴 Holiday (${holidayCheck.holidayName})`;
     } else if (!isWorkingDay) {
