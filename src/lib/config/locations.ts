@@ -7,51 +7,64 @@ export interface OfficeLocation {
 
 /**
  * Single Source of Truth: Approved Sector 142, Noida office location variants.
- * All coordinates are tightly clustered (~10-25m) around 28.5002451, 77.4149417
- * so every punch stays inside HROne's approved office geofence while randomizing
- * both coordinates and address text per employee/punch.
+ * Reference center: 28.5002451, 77.4149417 (GC28+42J, Sector 142, Noida).
+ * All coordinates are verified strictly within 0m–40m of center (well under 120m
+ * even after +/- 8m GPS micro-jitter) so every punch stays inside HROne's geofence.
  */
+export const OFFICE_CENTER = {
+  latitude: 28.5002451,
+  longitude: 77.4149417,
+  maxRadiusMeters: 120,
+} as const;
+
 export const OFFICE_LOCATIONS: OfficeLocation[] = [
   {
+    // 0m from center (exact screenshot)
     geoLocation: 'GC28+42J, Sector 142, Noida, Uttar Pradesh 201304, India',
     latitude: '28.5002451',
     longitude: '77.4149417',
     geoAccuracy: '11.490',
   },
   {
+    // ~7m from center
     geoLocation: 'Noida 142',
     latitude: '28.5002914',
     longitude: '77.4149862',
     geoAccuracy: '11.840',
   },
   {
-    geoLocation: 'Sector 142, Noida, Uttar Pradesh 201304, India',
-    latitude: '28.5003382',
-    longitude: '77.4150195',
-    geoAccuracy: '12.150',
-  },
-  {
+    // ~25m from center (original altF office)
     geoLocation: '210-211, altF, Sector 142, Noida, Uttar Pradesh 201304, India',
     latitude: '28.5004327',
     longitude: '77.4150811',
     geoAccuracy: '12.126',
   },
   {
-    geoLocation: 'Plot No. 7, Advant Navis Business Park, Sector 142, Noida, Uttar Pradesh 201304, India',
+    // ~14m from center
+    geoLocation: 'altF Coworking, Sector 142, Noida, Uttar Pradesh 201304, India',
     latitude: '28.5003680',
     longitude: '77.4149680',
     geoAccuracy: '11.620',
   },
   {
+    // ~18m from center
     geoLocation: 'Noida-Greater Noida Expy, Sector 142, Noida, Uttar Pradesh 201304, India',
-    latitude: '28.5002725',
-    longitude: '77.4150440',
+    latitude: '28.5001120',
+    longitude: '77.4148350',
     geoAccuracy: '12.380',
   },
   {
-    geoLocation: 'GC27+4X5, Sector 142, Noida, Uttar Pradesh 201304, India',
-    latitude: '28.5002190',
-    longitude: '77.4149120',
+    // ~40m from center
+    geoLocation: 'Sector 142, Noida, Uttar Pradesh 201304, India',
+    latitude: '28.5005120',
+    longitude: '77.4152150',
+    geoAccuracy: '12.150',
+  },
+  {
+    // ~23m from center (exact computed Plus Code GC28+52G)
+    geoLocation: 'GC28+52G, Sector 142, Noida, Uttar Pradesh 201304, India',
+    latitude: '28.5004180',
+    longitude: '77.4150620',
     geoAccuracy: '11.750',
   },
 ];
@@ -80,8 +93,8 @@ export function isDefaultNoidaOffice(emp: {
 
   // If coordinates are within ~500m of Sector 142 Noida center, treat as Noida 142 office
   if (!isNaN(lat) && !isNaN(lng)) {
-    const dLat = Math.abs(lat - 28.5003);
-    const dLng = Math.abs(lng - 77.415);
+    const dLat = Math.abs(lat - OFFICE_CENTER.latitude);
+    const dLng = Math.abs(lng - OFFICE_CENTER.longitude);
     if (dLat < 0.005 && dLng < 0.005) {
       return true;
     }
@@ -90,5 +103,5 @@ export function isDefaultNoidaOffice(emp: {
 
   const loc = (emp.geoLocation || '').toLowerCase();
   if (!loc) return true;
-  return loc.includes('142') || loc.includes('altf') || loc.includes('gc28') || loc.includes('gc27') || loc.includes('advant');
+  return loc.includes('142') || loc.includes('altf') || loc.includes('gc28');
 }
