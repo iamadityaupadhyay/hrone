@@ -26,10 +26,10 @@ export const OFFICE_LOCATIONS: OfficeLocation[] = [
     geoAccuracy: '11.490',
   },
   {
-    // ~7m from center
+    // Exact Noida 142 coordinates (~25m from screenshot center)
     geoLocation: 'Noida 142',
-    latitude: '28.5002914',
-    longitude: '77.4149862',
+    latitude: '28.5004337',
+    longitude: '77.4150923',
     geoAccuracy: '11.840',
   },
   {
