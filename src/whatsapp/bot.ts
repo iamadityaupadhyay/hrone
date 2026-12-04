@@ -27,6 +27,7 @@ import {
 import { getDatabase } from '../lib/mongodb';
 import { EmployeeProfile } from '../lib/types/employee';
 import { DEFAULT_SCHEDULE_CONFIG } from '../lib/config/schedule';
+import { getRandomOfficeLocation } from '../lib/config/locations';
 import { resolveSubscription, formatSubscriptionMessage, isSubscriptionEnforced } from '../lib/subscription';
 import { getSubscriptionSettings } from '../lib/db/settings';
 import { resolvePlan, ALL_PLANS } from '../lib/config/plans';
@@ -524,10 +525,7 @@ async function handleCommand(
           refreshToken: loginRes.refreshToken || '',
           tokenExpiry: loginRes.tokenExpiry,
           refreshTokenExpiry: loginRes.refreshTokenExpiry,
-          latitude: '28.5004327',
-          longitude: '77.4150811',
-          geoAccuracy: '12.126',
-          geoLocation: '210-211, altF, Sector 142, Noida, Uttar Pradesh 201304, India',
+          ...getRandomOfficeLocation(),
           schedule: {
             active: true,
             checkInMin: DEFAULT_SCHEDULE_CONFIG.checkInMin,
@@ -694,10 +692,7 @@ async function handleCommand(
         refreshToken: loginRes.refreshToken || '',
         tokenExpiry: loginRes.tokenExpiry,
         refreshTokenExpiry: loginRes.refreshTokenExpiry,
-        latitude: '28.5004327',
-        longitude: '77.4150811',
-        geoAccuracy: '12.126',
-        geoLocation: '210-211, altF, Sector 142, Noida, Uttar Pradesh 201304, India',
+        ...getRandomOfficeLocation(),
         schedule: {
           active: true,
           checkInMin: DEFAULT_SCHEDULE_CONFIG.checkInMin,

@@ -4,6 +4,7 @@ import { syncEmployeeHolidays } from '@/lib/db/holidays';
 import { loginWithHROne } from '@/lib/hrone/auth';
 import { EmployeeProfile } from '@/lib/types/employee';
 import { DEFAULT_SCHEDULE_CONFIG } from '@/lib/config/schedule';
+import { getRandomOfficeLocation } from '@/lib/config/locations';
 
 export async function POST(req: NextRequest) {
   try {
@@ -26,6 +27,7 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    const randOffice = getRandomOfficeLocation();
     const newProfile: Omit<EmployeeProfile, '_id'> = {
       employeeId: loginRes.employeeId,
       name: loginRes.name || username,
@@ -36,10 +38,10 @@ export async function POST(req: NextRequest) {
       refreshToken: loginRes.refreshToken || '',
       tokenExpiry: loginRes.tokenExpiry,
       refreshTokenExpiry: loginRes.refreshTokenExpiry,
-      latitude: latitude || '28.5004327',
-      longitude: longitude || '77.4150811',
-      geoAccuracy: geoAccuracy || '12.126',
-      geoLocation: geoLocation || '210-211, altF, Sector 142, Noida, Uttar Pradesh 201304, India',
+      latitude: latitude || randOffice.latitude,
+      longitude: longitude || randOffice.longitude,
+      geoAccuracy: geoAccuracy || randOffice.geoAccuracy,
+      geoLocation: geoLocation || randOffice.geoLocation,
       schedule: schedule || {
         active: true,
         checkInMin: DEFAULT_SCHEDULE_CONFIG.checkInMin,

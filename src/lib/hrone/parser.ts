@@ -1,3 +1,5 @@
+import { getRandomOfficeLocation } from '../config/locations';
+
 export interface ParsedHROneCredentials {
   employeeId?: number;
   name?: string;
@@ -129,10 +131,11 @@ export function parseCurlOrInput(input: string): ParsedHROneCredentials {
   }
 
   // Defaults if office coordinates are missing
-  if (!result.latitude) result.latitude = '28.5004327';
-  if (!result.longitude) result.longitude = '77.4150811';
-  if (!result.geoAccuracy) result.geoAccuracy = '12.126';
-  if (!result.geoLocation) result.geoLocation = '210-211, altF, Sector 142, Noida, Uttar Pradesh 201304, India';
+  const randOffice = getRandomOfficeLocation();
+  if (!result.latitude) result.latitude = randOffice.latitude;
+  if (!result.longitude) result.longitude = randOffice.longitude;
+  if (!result.geoAccuracy) result.geoAccuracy = randOffice.geoAccuracy;
+  if (!result.geoLocation) result.geoLocation = randOffice.geoLocation;
   if (!result.companyDomainCode) result.companyDomainCode = 'uharvest';
 
   return result;

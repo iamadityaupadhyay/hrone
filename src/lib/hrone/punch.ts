@@ -1,5 +1,6 @@
 import { updateEmployeePunchState } from '@/lib/db/employees';
 import { addPunchLog } from '@/lib/db/logs';
+import { DEFAULT_OFFICE_LOCATION, getRandomOfficeLocation, isDefaultNoidaOffice } from '@/lib/config/locations';
 import { EmployeeProfile, PunchLog } from '@/lib/types/employee';
 import { refreshHROneToken } from './token';
 
@@ -38,17 +39,18 @@ export function getISTPunchTime(date: Date = new Date()): string {
 }
 
 /**
- * Add realistic GPS micro-jitter (+/- ~10-15 meters) so every punch location varies slightly
+ * Add realistic GPS micro-jitter (+/- ~8 meters) so every punch coordinate varies slightly
+ * while staying strictly inside the approved office geofence.
  */
 function getJitteredLocation(latStr?: string, lngStr?: string, accStr?: string) {
-  const baseLat = parseFloat(latStr || '28.5004327');
-  const baseLng = parseFloat(lngStr || '77.4150811');
-  const baseAcc = parseFloat(accStr || '12.126');
+  const baseLat = parseFloat(latStr || DEFAULT_OFFICE_LOCATION.latitude);
+  const baseLng = parseFloat(lngStr || DEFAULT_OFFICE_LOCATION.longitude);
+  const baseAcc = parseFloat(accStr || DEFAULT_OFFICE_LOCATION.geoAccuracy);
 
-  // Random offset up/down by +/- 0.00012 degrees (~12 meters)
-  const latJitter = (Math.random() - 0.5) * 0.00024;
-  const lngJitter = (Math.random() - 0.5) * 0.00024;
-  const accJitter = (Math.random() - 0.5) * 3.0; // +/- 1.5m accuracy variation
+  // Random offset up/down by +/- 0.00008 degrees (~8 meters)
+  const latJitter = (Math.random() - 0.5) * 0.00016;
+  const lngJitter = (Math.random() - 0.5) * 0.00016;
+  const accJitter = (Math.random() - 0.5) * 2.4; // +/- 1.2m accuracy variation
 
   return {
     latitude: (baseLat + latJitter).toFixed(7),
@@ -115,30 +117,45 @@ export function getEffectivePunchLocation(
   isSaturdayLocation: boolean;
 } {
   const isHomeLoc = Boolean(employee.homeLocationEnabled && employee.homeLatitude && employee.homeLongitude);
+  const isSatRemote = !isHomeLoc && isSaturday && Boolean(employee.saturdayLatitude && employee.saturdayLongitude);
+
+  // For standard Sector 142 Noida office punches, randomize across our approved nearby locations pool
+  const officeLoc =
+    !isHomeLoc && !isSatRemote && isDefaultNoidaOffice(employee)
+      ? getRandomOfficeLocation()
+      : null;
 
   const latitude = isHomeLoc
     ? employee.homeLatitude!
-    : isSaturday && employee.saturdayLatitude
-    ? employee.saturdayLatitude
-    : (employee.latitude || '28.5004327');
+    : isSatRemote
+    ? employee.saturdayLatitude!
+    : officeLoc
+    ? officeLoc.latitude
+    : (employee.latitude || DEFAULT_OFFICE_LOCATION.latitude);
 
   const longitude = isHomeLoc
     ? employee.homeLongitude!
-    : isSaturday && employee.saturdayLongitude
-    ? employee.saturdayLongitude
-    : (employee.longitude || '77.4150811');
+    : isSatRemote
+    ? employee.saturdayLongitude!
+    : officeLoc
+    ? officeLoc.longitude
+    : (employee.longitude || DEFAULT_OFFICE_LOCATION.longitude);
 
   const geoAccuracy = isHomeLoc
     ? employee.homeGeoAccuracy || '12.000'
-    : isSaturday && employee.saturdayGeoAccuracy
-    ? employee.saturdayGeoAccuracy
-    : (employee.geoAccuracy || '12.126');
+    : isSatRemote
+    ? employee.saturdayGeoAccuracy || '12.000'
+    : officeLoc
+    ? officeLoc.geoAccuracy
+    : (employee.geoAccuracy || DEFAULT_OFFICE_LOCATION.geoAccuracy);
 
   const geoLocation = isHomeLoc
     ? employee.homeGeoLocation || 'Home / Remote Location'
-    : isSaturday && employee.saturdayGeoLocation
-    ? employee.saturdayGeoLocation
-    : (employee.geoLocation || '210-211, altF, Sector 142, Noida, Uttar Pradesh 201304, India');
+    : isSatRemote
+    ? employee.saturdayGeoLocation || 'Saturday Remote Location'
+    : officeLoc
+    ? officeLoc.geoLocation
+    : (employee.geoLocation || DEFAULT_OFFICE_LOCATION.geoLocation);
 
   return {
     latitude,
@@ -146,7 +163,7 @@ export function getEffectivePunchLocation(
     geoAccuracy,
     geoLocation,
     isHomeLocation: isHomeLoc,
-    isSaturdayLocation: !isHomeLoc && isSaturday && Boolean(employee.saturdayLatitude),
+    isSaturdayLocation: isSatRemote,
   };
 }
 

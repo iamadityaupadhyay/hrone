@@ -17,6 +17,7 @@ import { TimingRulesModal } from '@/components/dashboard/TimingRulesModal';
 import { SubscriptionModal } from '@/components/dashboard/SubscriptionModal';
 import { EmployeeSubscriptionModal } from '@/components/dashboard/EmployeeSubscriptionModal';
 import { DEFAULT_SCHEDULE_CONFIG } from '@/lib/config/schedule';
+import { DEFAULT_OFFICE_LOCATION } from '@/lib/config/locations';
 import { CheckCircle2, AlertCircle, X } from 'lucide-react';
 
 interface FleetCounts {
@@ -112,10 +113,10 @@ export default function AttendanceDashboard() {
     checkOutMin: DEFAULT_SCHEDULE_CONFIG.checkOutMin,
     checkOutMax: DEFAULT_SCHEDULE_CONFIG.checkOutMax,
     includeSaturday: false,
-    geoLocation: '210-211, altF, Sector 142, Noida, Uttar Pradesh 201304, India',
-    latitude: '28.5004327',
-    longitude: '77.4150811',
-    geoAccuracy: '12.126',
+    geoLocation: DEFAULT_OFFICE_LOCATION.geoLocation,
+    latitude: DEFAULT_OFFICE_LOCATION.latitude,
+    longitude: DEFAULT_OFFICE_LOCATION.longitude,
+    geoAccuracy: DEFAULT_OFFICE_LOCATION.geoAccuracy,
   });
 
   // Password Management State
