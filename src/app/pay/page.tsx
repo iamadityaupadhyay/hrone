@@ -1,21 +1,19 @@
 'use client';
 
-import { useState, useEffect, Suspense } from 'react';
+import { useState, useEffect, useRef, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import {
   CreditCard,
-  ShieldCheck,
   CheckCircle2,
   Copy,
-  Smartphone,
-  QrCode,
   ArrowRight,
   Sparkles,
-  Lock,
   RefreshCw,
   AlertCircle,
-  ExternalLink,
   Download,
+  Upload,
+  Image as ImageIcon,
+  X,
 } from 'lucide-react';
 
 import { ALL_PLANS, PAYMENT_CONFIG, resolvePlan } from '@/lib/config/plans';
@@ -52,9 +50,66 @@ function PaymentCheckoutContent() {
 
   const [copied, setCopied] = useState(false);
   const [utrInput, setUtrInput] = useState('');
+  const [screenshotDataUrl, setScreenshotDataUrl] = useState<string | null>(null);
+  const [screenshotName, setScreenshotName] = useState<string>('');
+  const [compressingImage, setCompressingImage] = useState(false);
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submittedSuccess, setSubmittedSuccess] = useState(false);
+
+  async function compressImageToDataUrl(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error('Failed to read image file'));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error('Invalid image file'));
+        img.onload = () => {
+          const maxWidth = 1000;
+          const scale = img.width > maxWidth ? maxWidth / img.width : 1;
+          const width = Math.round(img.width * scale);
+          const height = Math.round(img.height * scale);
+
+          const canvas = document.createElement('canvas');
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) {
+            reject(new Error('Could not process image in browser'));
+            return;
+          }
+          ctx.drawImage(img, 0, 0, width, height);
+          const jpegDataUrl = canvas.toDataURL('image/jpeg', 0.78);
+          resolve(jpegDataUrl);
+        };
+        img.src = String(reader.result);
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  async function handleFileSelect(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    if (!file.type.startsWith('image/')) {
+      setSubmitError('Please upload an image screenshot (JPG, PNG, etc.).');
+      return;
+    }
+
+    setSubmitError(null);
+    setCompressingImage(true);
+    try {
+      const compressed = await compressImageToDataUrl(file);
+      setScreenshotDataUrl(compressed);
+      setScreenshotName(file.name);
+    } catch (err: unknown) {
+      setSubmitError(err instanceof Error ? err.message : 'Failed to process screenshot');
+    } finally {
+      setCompressingImage(false);
+    }
+  }
 
   // Load Gateway Details
   useEffect(() => {
@@ -78,10 +133,11 @@ function PaymentCheckoutContent() {
     setTimeout(() => setCopied(false), 2000);
   }
 
-  async function handleSubmitUtr(e: React.FormEvent) {
+  async function handleSubmitProof(e: React.FormEvent) {
     e.preventDefault();
-    if (!utrInput || utrInput.trim().length < 6) {
-      setSubmitError('Please enter a valid 12-digit UPI reference number / UTR.');
+    const cleanUtr = utrInput.trim();
+    if (!screenshotDataUrl && cleanUtr.length < 6) {
+      setSubmitError('Please upload your payment screenshot.');
       return;
     }
 
@@ -96,7 +152,8 @@ function PaymentCheckoutContent() {
           employeeId: employee?.id || (empInput ? Number(empInput) || null : null),
           plan: resolvePlan(selectedPlan).id,
           amount: resolvePlan(selectedPlan).price,
-          utr: utrInput.trim(),
+          utr: cleanUtr || undefined,
+          screenshotDataUrl: screenshotDataUrl || undefined,
           senderName: employee?.name || 'Web Checkout',
         }),
       });
@@ -131,9 +188,8 @@ function PaymentCheckoutContent() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2 text-xs text-emerald-400 font-medium">
-            <ShieldCheck className="w-4 h-4 text-emerald-400" />
-            <span className="hidden sm:inline">256-bit Encrypted UPI</span>
+          <div className="text-xs text-zinc-400 font-mono hidden sm:block">
+            Manual Verification
           </div>
         </div>
       </header>
@@ -147,12 +203,21 @@ function PaymentCheckoutContent() {
               <CheckCircle2 className="w-10 h-10" />
             </div>
             <div>
-              <h2 className="text-xl font-bold text-white">Payment Submitted!</h2>
+              <h2 className="text-xl font-bold text-white">Payment Proof Uploaded!</h2>
               <p className="text-xs text-zinc-400 mt-1 leading-relaxed">
-                Thank you! Your UTR <strong className="text-zinc-200 font-mono">{utrInput}</strong> has been logged.
-                Our automated system verifies transactions within minutes and unlocks your account.
+                Thank you! Your payment proof has been received. We will verify it manually and activate your subscription shortly.
               </p>
             </div>
+
+            {screenshotDataUrl && (
+              <div className="p-2 rounded-xl bg-zinc-950/80 border border-zinc-800">
+                <img
+                  src={screenshotDataUrl}
+                  alt="Uploaded payment screenshot"
+                  className="max-h-48 mx-auto rounded-lg object-contain"
+                />
+              </div>
+            )}
 
             <div className="p-4 rounded-xl bg-zinc-950/60 border border-zinc-800 text-left text-xs space-y-1.5 font-mono">
               <div className="flex justify-between">
@@ -291,9 +356,8 @@ function PaymentCheckoutContent() {
                         alt="Official Slice UPI QR Code"
                         className="w-60 max-h-72 rounded-lg object-contain"
                       />
-                      <div className="text-[11px] text-zinc-700 font-mono font-semibold flex items-center gap-1 text-center">
-                        <Lock className="w-3 h-3 text-purple-600 shrink-0" />
-                        <span>Pay ₹{selectedPlan} ({resolvePlan(selectedPlan).durationLabel}) to {gatewayData?.upiName || PAYMENT_CONFIG.upiName}</span>
+                      <div className="text-[11px] text-zinc-700 font-mono font-semibold text-center">
+                        Pay ₹{selectedPlan} ({resolvePlan(selectedPlan).durationLabel})
                       </div>
                     </>
                   )}
@@ -313,7 +377,7 @@ function PaymentCheckoutContent() {
                 {gatewayData && (
                   <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 flex items-center justify-between text-xs font-mono">
                     <div className="min-w-0 pr-2">
-                      <div className="text-[10px] text-zinc-500">SLICE UPI ID ({gatewayData.upiName}):</div>
+                      <div className="text-[10px] text-zinc-500">UPI ID:</div>
                       <div className="text-zinc-200 font-bold truncate">{gatewayData.upiId}</div>
                     </div>
                     <button
@@ -327,34 +391,79 @@ function PaymentCheckoutContent() {
                   </div>
                 )}
 
-                {/* Direct 1-Tap Mobile Button */}
-                {gatewayData?.upiUri && (
-                  <a
-                    href={gatewayData.upiUri}
-                    className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all sm:hidden"
-                  >
-                    <Smartphone className="w-4 h-4" />
-                    <span>Open UPI App (Pay ₹{selectedPlan})</span>
-                    <ExternalLink className="w-3.5 h-3.5" />
-                  </a>
-                )}
-
-                {/* UTR Reference Submission Form */}
-                <form onSubmit={handleSubmitUtr} className="pt-3 border-t border-zinc-800 space-y-3">
+                {/* Payment Screenshot Upload Form */}
+                <form onSubmit={handleSubmitProof} className="pt-3 border-t border-zinc-800 space-y-3">
                   <div>
-                    <label className="block text-xs font-semibold text-zinc-300 mb-1">
-                      Already Paid? Enter 12-Digit UTR / Ref No:
+                    <label className="block text-xs font-semibold text-zinc-200 mb-1.5">
+                      Upload Payment Screenshot
+                    </label>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept="image/*"
+                      onChange={handleFileSelect}
+                      className="hidden"
+                    />
+
+                    {screenshotDataUrl ? (
+                      <div className="relative rounded-xl border border-emerald-500/40 bg-zinc-950/80 p-2.5 space-y-2">
+                        <div className="flex items-center justify-between gap-2 text-xs">
+                          <span className="flex items-center gap-1.5 text-emerald-400 font-medium truncate">
+                            <ImageIcon className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate">{screenshotName || 'Payment Screenshot'}</span>
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setScreenshotDataUrl(null);
+                              setScreenshotName('');
+                              if (fileInputRef.current) fileInputRef.current.value = '';
+                            }}
+                            className="p-1 rounded-md text-zinc-400 hover:text-rose-400 hover:bg-zinc-800 transition-colors"
+                            title="Remove screenshot"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                        <img
+                          src={screenshotDataUrl}
+                          alt="Payment screenshot preview"
+                          className="w-full max-h-48 rounded-lg object-contain bg-zinc-900"
+                        />
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => fileInputRef.current?.click()}
+                        disabled={compressingImage}
+                        className="w-full py-5 px-4 rounded-xl border-2 border-dashed border-zinc-700 hover:border-purple-500/60 bg-zinc-950/60 hover:bg-zinc-950 text-zinc-300 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer disabled:opacity-50"
+                      >
+                        {compressingImage ? (
+                          <RefreshCw className="w-5 h-5 text-purple-400 animate-spin" />
+                        ) : (
+                          <Upload className="w-5 h-5 text-purple-400" />
+                        )}
+                        <span className="text-xs font-semibold">
+                          {compressingImage ? 'Processing image...' : 'Tap to Upload Payment Screenshot'}
+                        </span>
+                        <span className="text-[10px] text-zinc-500">
+                          JPG, PNG screenshot from GPay / PhonePe / Paytm / Slice
+                        </span>
+                      </button>
+                    )}
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-medium text-zinc-400 mb-1">
+                      UTR / Ref No (Optional)
                     </label>
                     <input
                       type="text"
-                      placeholder="e.g. 432198765432"
+                      placeholder="Optional — leave blank if uploading screenshot"
                       value={utrInput}
                       onChange={(e) => setUtrInput(e.target.value)}
-                      className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-sm font-mono text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-emerald-500"
+                      className="w-full px-3 py-2 rounded-xl bg-zinc-950 border border-zinc-700 text-xs font-mono text-zinc-100 placeholder-zinc-600 focus:outline-none focus:border-purple-500"
                     />
-                    <p className="text-[10px] text-zinc-500 mt-1">
-                      Found in your GPay / PhonePe / Paytm transaction receipt as &quot;UPI Ref ID&quot; or &quot;UTR&quot;.
-                    </p>
                   </div>
 
                   {submitError && (
@@ -366,17 +475,17 @@ function PaymentCheckoutContent() {
 
                   <button
                     type="submit"
-                    disabled={submitting}
-                    className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all disabled:opacity-50"
+                    disabled={submitting || compressingImage || (!screenshotDataUrl && utrInput.trim().length < 6)}
+                    className="w-full py-2.5 rounded-xl bg-purple-600 hover:bg-purple-500 text-white font-semibold text-xs flex items-center justify-center gap-1.5 shadow-md transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                   >
                     {submitting ? (
                       <>
                         <RefreshCw className="w-3.5 h-3.5 animate-spin" />
-                        <span>Verifying...</span>
+                        <span>Uploading...</span>
                       </>
                     ) : (
                       <>
-                        <span>Submit & Activate Subscription</span>
+                        <span>Submit Payment Proof</span>
                         <ArrowRight className="w-3.5 h-3.5" />
                       </>
                     )}

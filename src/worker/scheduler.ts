@@ -8,6 +8,7 @@ import { executePunch, generateRandomPunchTime, getISTPunchTime, isTimeTriggerMa
 import { refreshHROneToken } from '../lib/hrone/token';
 import { DEFAULT_SCHEDULE_CONFIG } from '../lib/config/schedule';
 import { resolveSubscription } from '../lib/subscription';
+import { resolvePlan } from '../lib/config/plans';
 import { getSubscriptionSettings } from '../lib/db/settings';
 import { getDatabase } from '../lib/mongodb';
 import { EmployeeProfile } from '../lib/types/employee';
@@ -315,6 +316,61 @@ async function processPendingBroadcasts() {
   }
 }
 
+async function processPendingPaymentAlerts() {
+  try {
+    const db = await getDatabase();
+    const pendingPayments = await db
+      .collection('subscription_payments')
+      .find({ status: 'PENDING', adminNotified: { $ne: true } })
+      .sort({ createdAt: 1 })
+      .limit(5)
+      .toArray();
+
+    if (pendingPayments.length === 0) return;
+
+    const allEmps = await getAllEmployees().catch(() => [] as EmployeeProfile[]);
+
+    for (const payment of pendingPayments) {
+      const planDef = resolvePlan(payment.plan || payment.amount);
+      const emp = payment.employeeId
+        ? allEmps.find((e) => e.employeeId === payment.employeeId)
+        : undefined;
+      const empLabel = emp
+        ? `${emp.name} (#${emp.employeeId})`
+        : payment.employeeName || (payment.employeeId ? `#${payment.employeeId}` : 'Web Checkout');
+
+      let imageBuffer: Buffer | undefined;
+      if (typeof payment.screenshotDataUrl === 'string') {
+        const match = payment.screenshotDataUrl.match(/^data:image\/[a-zA-Z0-9+.-]+;base64,(.+)$/);
+        if (match) {
+          imageBuffer = Buffer.from(match[1], 'base64');
+        }
+      }
+
+      const approveToken = payment.utr || String(payment._id);
+      const caption =
+        `💳 *New Payment Proof Received!*\n` +
+        `━━━━━━━━━━━━━━━━━━━━\n` +
+        `• *Employee:* ${empLabel}\n` +
+        `• *Plan:* ${planDef.name} (₹${planDef.price} / ${planDef.durationLabel})\n` +
+        `• *Amount:* ₹${payment.amount || planDef.price}\n` +
+        (payment.utr ? `• *UTR:* \`${payment.utr}\`\n` : '') +
+        `• *Proof:* ${imageBuffer ? 'Screenshot attached 📸' : 'UTR Submitted'}\n\n` +
+        `Approve via WhatsApp:\n\`admin approve ${approveToken}\``;
+
+      const sent = await sendWhatsAppNotification(caption, undefined, { imageBuffer });
+      if (sent) {
+        await db.collection('subscription_payments').updateOne(
+          { _id: payment._id },
+          { $set: { adminNotified: true, adminNotifiedAt: new Date().toISOString() } }
+        );
+      }
+    }
+  } catch (err) {
+    console.error('[Worker] Error processing pending payment alerts:', err);
+  }
+}
+
   // Background sync for official holiday calendar from HROne
   async function refreshHolidaysBackground() {
     try {
@@ -336,13 +392,15 @@ async function processPendingBroadcasts() {
   // Run initial tick immediately
   await runSchedulerTick();
   await processPendingBroadcasts();
+  await processPendingPaymentAlerts();
 
-  // Check for queued broadcasts every 5 seconds
+  // Check for queued broadcasts and payment alerts every 5 seconds
   const broadcastInterval = setInterval(async () => {
     try {
       await processPendingBroadcasts();
+      await processPendingPaymentAlerts();
     } catch (err) {
-      console.error('[Worker] Error in broadcast polling loop:', err);
+      console.error('[Worker] Error in broadcast/payment polling loop:', err);
     }
   }, 5000);
 

@@ -24,6 +24,7 @@ import {
   extractUnregularizedDays,
   submitAttendanceRegularization,
 } from '../lib/hrone/regularization';
+import { ObjectId } from 'mongodb';
 import { getDatabase } from '../lib/mongodb';
 import { EmployeeProfile } from '../lib/types/employee';
 import { DEFAULT_SCHEDULE_CONFIG } from '../lib/config/schedule';
@@ -88,10 +89,11 @@ export { resolveWhatsAppRecipient } from '../lib/whatsapp/recipient';
 export interface WhatsAppDeliveryOptions {
   includeQr?: boolean;
   pinMessage?: boolean;
+  imageBuffer?: Buffer;
 }
 
 /**
- * Send a notification message (or Slice QR image + caption, optionally pinned for 30 days)
+ * Send a notification message (or image + caption, optionally pinned for 30 days)
  * via WhatsApp if bot is connected, with admin fallback for plain alerts.
  */
 export async function sendWhatsAppNotification(
@@ -120,10 +122,15 @@ export async function sendWhatsAppNotification(
   const mainJid = formatJid(primaryTarget);
 
   try {
-    const useQrImage = Boolean(options?.includeQr && fs.existsSync(SLICE_QR_PATH));
-    const sentMsg = useQrImage
+    const mediaBuffer = options?.imageBuffer
+      ? options.imageBuffer
+      : options?.includeQr && fs.existsSync(SLICE_QR_PATH)
+      ? fs.readFileSync(SLICE_QR_PATH)
+      : null;
+
+    const sentMsg = mediaBuffer
       ? await sock.sendMessage(mainJid, {
-          image: fs.readFileSync(SLICE_QR_PATH),
+          image: mediaBuffer,
           caption: message,
         })
       : await sock.sendMessage(mainJid, { text: message });
@@ -142,13 +149,13 @@ export async function sendWhatsAppNotification(
       }
     }
 
-    console.log(`[WhatsApp Bot] Sent ${useQrImage ? 'QR image ' : ''}notification successfully to ${mainJid}`);
+    console.log(`[WhatsApp Bot] Sent ${mediaBuffer ? 'image ' : ''}notification successfully to ${mainJid}`);
     return true;
   } catch (err) {
     console.error(`[WhatsApp Bot] Failed to send notification to ${mainJid}:`, err);
 
     // Fallback attempt to WHATSAPP_NOTIFY_NUMBER if primary recipient failed (plain alerts only)
-    if (!options?.includeQr && process.env.WHATSAPP_NOTIFY_NUMBER) {
+    if (!options?.includeQr && !options?.imageBuffer && process.env.WHATSAPP_NOTIFY_NUMBER) {
       const fallbackJid = formatJid(process.env.WHATSAPP_NOTIFY_NUMBER);
       if (fallbackJid !== mainJid) {
         try {
@@ -1402,23 +1409,37 @@ async function handleCommand(
     return;
   }
 
-  // 3b-4. SUPER ADMIN: APPROVE PAYMENT BY UTR
+  // 3b-4. SUPER ADMIN: APPROVE PAYMENT BY UTR, PAYMENT ID, OR EMPLOYEE ID
   if (isSuperAdmin && (cmd.startsWith('admin approve') || cmd.startsWith('approve '))) {
     const parts = commandText.trim().split(/\s+/);
     const offset = cmd.startsWith('admin approve') ? 2 : 1;
-    const utrArg = parts[offset];
+    const tokenArg = parts[offset]?.trim();
 
-    if (!utrArg) {
+    if (!tokenArg) {
       await sock.sendMessage(from, {
-        text: `⚠️ *Usage:* admin approve <12-digit UTR>\n_Example: admin approve 432198765432_`,
+        text: `⚠️ *Usage:* admin approve <UTR | Payment ID | Emp ID>\n_Example: admin approve 432198765432_`,
       });
       return;
     }
 
     const db = await getDatabase();
-    const payment = await db.collection('subscription_payments').findOne({ utr: utrArg.trim() });
+    let payment = await db.collection('subscription_payments').findOne({ utr: tokenArg });
+
+    if (!payment && ObjectId.isValid(tokenArg)) {
+      payment = await db.collection('subscription_payments').findOne({ _id: new ObjectId(tokenArg) });
+    }
+
+    if (!payment && /^\d+$/.test(tokenArg)) {
+      payment = await db
+        .collection('subscription_payments')
+        .find({ employeeId: Number(tokenArg), status: 'PENDING' })
+        .sort({ createdAt: -1 })
+        .limit(1)
+        .next();
+    }
+
     if (!payment) {
-      await sock.sendMessage(from, { text: `❌ No payment found with UTR: *${utrArg}*` });
+      await sock.sendMessage(from, { text: `❌ No payment found matching: *${tokenArg}*` });
       return;
     }
 
@@ -1479,7 +1500,7 @@ async function handleCommand(
     }
 
     await sock.sendMessage(from, {
-      text: `✅ *Payment Approved!* 💰\n━━━━━━━━━━━━━━━━━━━━\n• UTR: *${utrArg}*\n• Employee: *${targetEmp ? targetEmp.name : payment.employeeName}*\n• Plan: *${planDef.name} (₹${planDef.price} / ${planDef.durationLabel})*\n• Duration: *${durationDays} Days*`,
+      text: `✅ *Payment Approved!* 💰\n━━━━━━━━━━━━━━━━━━━━\n• Ref: *${payment.utr || String(payment._id)}*\n• Employee: *${targetEmp ? targetEmp.name : payment.employeeName}*\n• Plan: *${planDef.name} (₹${planDef.price} / ${planDef.durationLabel})*\n• Duration: *${durationDays} Days*`,
     });
     return;
   }

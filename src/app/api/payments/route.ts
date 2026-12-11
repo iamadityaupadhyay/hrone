@@ -28,7 +28,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { paymentId, action = 'APPROVE', days = 30 } = body;
+    const { paymentId, action = 'APPROVE', days } = body;
 
     if (!paymentId) {
       return NextResponse.json({ success: false, error: 'Payment ID is required.' }, { status: 400 });
@@ -121,7 +121,7 @@ export async function POST(req: NextRequest) {
           `👤 *Employee:* ${targetEmp.name}\n` +
           `📦 *Plan:* ${planName}\n` +
           `💰 *Amount:* ₹${payment.amount}\n` +
-          `🔢 *UTR Reference:* ${payment.utr}\n` +
+          `🔢 *Reference:* ${payment.utr || 'Screenshot Verified'}\n` +
           `📅 *Valid Until:* ${expiryFormatted}\n\n` +
           `All attendance features are active and verified. Thank you for your payment!\n` +
           `👉 Reply *sub* or *status* anytime.`;
@@ -134,7 +134,7 @@ export async function POST(req: NextRequest) {
 
     return NextResponse.json({
       success: true,
-      message: `Payment approved! Subscription activated for ${targetEmp ? targetEmp.name : payment.employeeName} for ${days} days.`,
+      message: `Payment approved! Subscription activated for ${targetEmp ? targetEmp.name : payment.employeeName} for ${durationDays} days.`,
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : 'Failed to process payment';

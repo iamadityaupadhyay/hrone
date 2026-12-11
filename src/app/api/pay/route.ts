@@ -91,25 +91,39 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { employeeId, plan = 'PRO_149', amount = 149, utr, senderName } = body;
+    const { employeeId, plan = 'PRO_149', amount = 149, utr, screenshotDataUrl, senderName } = body;
 
-    if (!utr || String(utr).trim().length < 6) {
+    const cleanUtr = typeof utr === 'string' ? utr.trim() : '';
+    const cleanScreenshot =
+      typeof screenshotDataUrl === 'string' && screenshotDataUrl.startsWith('data:image/')
+        ? screenshotDataUrl.trim()
+        : '';
+
+    if (!cleanScreenshot && cleanUtr.length < 6) {
       return NextResponse.json(
-        { success: false, error: 'Please enter a valid 12-digit UPI Reference / UTR number.' },
+        { success: false, error: 'Please upload your payment screenshot (or enter a valid UTR number).' },
         { status: 400 }
       );
     }
 
-    const cleanUtr = String(utr).trim();
+    if (cleanScreenshot && cleanScreenshot.length > 2_000_000) {
+      return NextResponse.json(
+        { success: false, error: 'Image is too large. Please upload a screenshot under 1.5 MB.' },
+        { status: 400 }
+      );
+    }
+
     const db = await getDatabase();
 
     // Check if UTR was already submitted
-    const existing = await db.collection('subscription_payments').findOne({ utr: cleanUtr });
-    if (existing) {
-      return NextResponse.json(
-        { success: false, error: `This UTR (${cleanUtr}) has already been submitted.` },
-        { status: 409 }
-      );
+    if (cleanUtr) {
+      const existing = await db.collection('subscription_payments').findOne({ utr: cleanUtr });
+      if (existing) {
+        return NextResponse.json(
+          { success: false, error: `This UTR (${cleanUtr}) has already been submitted.` },
+          { status: 409 }
+        );
+      }
     }
 
     const allEmps = await getAllEmployees();
@@ -123,45 +137,54 @@ export async function POST(req: NextRequest) {
       employeeName: employee ? employee.name : (senderName || 'Anonymous'),
       plan: planDef.id,
       amount: planDef.price,
-      utr: cleanUtr,
+      utr: cleanUtr || null,
+      screenshotDataUrl: cleanScreenshot || null,
       status: 'PENDING',
-      method: 'UPI',
+      adminNotified: false,
+      method: cleanScreenshot ? 'UPI_SCREENSHOT' : 'UPI_UTR',
       createdAt: new Date().toISOString(),
     };
 
     const insertRes = await db.collection('subscription_payments').insertOne(paymentDoc);
 
-    // Notify Super Admin (Aditya) via WhatsApp
-    const adminEmp = allEmps.find((e) => e.isSuperAdmin);
+    // Notify Super Admin immediately if bot socket is in-process; otherwise VPS worker picks it up via adminNotified=false
+    const adminEmp = allEmps.find((e) => e.isSuperAdmin) || allEmps.find((e) => e.employeeId === 2357);
     if (adminEmp) {
       const adminRecipient = resolveWhatsAppRecipient(adminEmp);
       if (adminRecipient) {
         const planBadge = `${planDef.name} (${planDef.durationLabel} - ₹${planDef.price})`;
+        const approveToken = cleanUtr || String(insertRes.insertedId);
         const adminMsg =
-          `🔔 *New Subscription Payment Received!* 💰\n` +
+          `🔔 *New Payment Proof Uploaded!* 💰\n` +
           `━━━━━━━━━━━━━━━━━━━━\n` +
           `👤 *Employee:* ${paymentDoc.employeeName} (${paymentDoc.employeeId ? `#${paymentDoc.employeeId}` : 'Web'})\n` +
           `📦 *Plan:* ${planBadge}\n` +
           `💰 *Amount:* ₹${paymentDoc.amount}\n` +
-          `🔢 *UTR / Ref:* *${cleanUtr}*\n` +
+          (cleanUtr ? `🔢 *UTR / Ref:* *${cleanUtr}*\n` : `🖼️ *Proof:* Payment Screenshot\n`) +
           `📅 *Time:* ${new Date().toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit' })} IST\n\n` +
           `👉 *Quick Action:*\n` +
-          `• Reply: *admin approve ${cleanUtr}*\n` +
-          `• Or approve via Dashboard UI with 1 click!`;
+          `• Reply: *admin approve ${approveToken}*\n` +
+          `• Or verify & approve via Dashboard UI!`;
 
-        sendWhatsAppNotification(adminMsg, adminRecipient).catch((err) => {
-          console.warn('[Payment] Failed to send admin WhatsApp alert:', err);
-        });
+        const imgMatch = cleanScreenshot.match(/^data:image\/[^;]+;base64,(.+)$/);
+        const imageBuffer = imgMatch ? Buffer.from(imgMatch[1], 'base64') : undefined;
+        const sent = await sendWhatsAppNotification(adminMsg, adminRecipient, { imageBuffer }).catch(() => false);
+        if (sent) {
+          await db.collection('subscription_payments').updateOne(
+            { _id: insertRes.insertedId },
+            { $set: { adminNotified: true } }
+          );
+        }
       }
     }
 
     return NextResponse.json({
       success: true,
-      message: 'Payment reference submitted successfully! Our team is verifying your transaction.',
+      message: 'Payment proof uploaded! We will verify it and activate your plan shortly.',
       paymentId: insertRes.insertedId,
     });
   } catch (err: unknown) {
-    const msg = err instanceof Error ? err.message : 'Failed to submit payment reference';
+    const msg = err instanceof Error ? err.message : 'Failed to submit payment proof';
     return NextResponse.json({ success: false, error: msg }, { status: 500 });
   }
 }

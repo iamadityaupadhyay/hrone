@@ -15,6 +15,7 @@ import {
   CheckCircle2,
   XCircle,
   ExternalLink,
+  Image as ImageIcon,
 } from 'lucide-react';
 
 interface SubscriptionModalProps {
@@ -39,7 +40,8 @@ interface PaymentRecord {
   employeeName: string;
   plan: 'BASIC_99' | 'PRO_149';
   amount: number;
-  utr: string;
+  utr?: string | null;
+  screenshotDataUrl?: string | null;
   status: 'PENDING' | 'APPROVED' | 'REJECTED';
   method: string;
   createdAt: string;
@@ -64,6 +66,7 @@ export function SubscriptionModal({ isOpen, onClose, onSaved }: SubscriptionModa
   const [payments, setPayments] = useState<PaymentRecord[]>([]);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const [previewProofUrl, setPreviewProofUrl] = useState<string | null>(null);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -110,7 +113,7 @@ export function SubscriptionModal({ isOpen, onClose, onSaved }: SubscriptionModa
       const res = await fetch('/api/payments', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ paymentId, action, days: 30 }),
+        body: JSON.stringify({ paymentId, action }),
       });
       const data = await res.json();
       if (!data.success) throw new Error(data.error || 'Failed to process payment');
@@ -461,9 +464,22 @@ export function SubscriptionModal({ isOpen, onClose, onSaved }: SubscriptionModa
                           </span>
                         </div>
 
-                        <div className="flex items-center gap-2 mt-1 text-[11px] text-zinc-400 font-mono">
-                          <span>UTR: <strong className="text-zinc-200">{p.utr}</strong></span>
-                          <span>•</span>
+                        <div className="flex items-center gap-2 mt-1 text-[11px] text-zinc-400 font-mono flex-wrap">
+                          {p.utr && <span>UTR: <strong className="text-zinc-200">{p.utr}</strong></span>}
+                          {p.utr && <span>•</span>}
+                          {p.screenshotDataUrl && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() => setPreviewProofUrl(p.screenshotDataUrl || null)}
+                                className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-purple-500/15 border border-purple-500/30 text-purple-300 hover:bg-purple-500/25 transition-colors"
+                              >
+                                <ImageIcon className="w-3 h-3" />
+                                <span>View Proof</span>
+                              </button>
+                              <span>•</span>
+                            </>
+                          )}
                           <span>{new Date(p.createdAt).toLocaleDateString('en-IN', { day: '2-digit', month: 'short' })}</span>
                         </div>
                       </div>
@@ -511,6 +527,35 @@ export function SubscriptionModal({ isOpen, onClose, onSaved }: SubscriptionModa
           </div>
         )}
       </div>
+
+      {/* Screenshot Lightbox Preview */}
+      {previewProofUrl && (
+        <div
+          onClick={() => setPreviewProofUrl(null)}
+          className="fixed inset-0 z-50 bg-black/85 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative max-w-md w-full bg-zinc-900 border border-zinc-700 rounded-2xl p-3 space-y-2 shadow-2xl"
+          >
+            <div className="flex items-center justify-between px-1">
+              <span className="text-xs font-semibold text-zinc-200">Uploaded Payment Proof</span>
+              <button
+                type="button"
+                onClick={() => setPreviewProofUrl(null)}
+                className="p-1 rounded-lg text-zinc-400 hover:text-white hover:bg-zinc-800"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+            <img
+              src={previewProofUrl}
+              alt="Payment proof screenshot"
+              className="w-full max-h-[75vh] object-contain rounded-xl bg-black"
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 }
