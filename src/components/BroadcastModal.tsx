@@ -61,7 +61,7 @@ const TEMPLATES = [
     name: '💳 Payment QR & Plans',
     text: `💳 *HROne Attendance Pro — Plans & Payment QR*\n\n${ALL_PLANS.map(
       (p) => `• *${p.badge} — ₹${p.price} (${p.durationLabel}):* ${p.tagline}`
-    ).join('\n')}\n\n📲 *How to Pay Easily:*\n1️⃣ Save & Scan the *Slice QR Code* attached above in any UPI app (GPay / PhonePe / Paytm / Slice)\n2️⃣ Or pay via UPI ID: *${PAYMENT_CONFIG.upiId}* (${PAYMENT_CONFIG.upiName})\n3️⃣ Or use Checkout Page: https://hrone-mod.vercel.app/pay\n\n_Reply here with your 12-digit UTR after paying to activate!_`,
+    ).join('\n')}\n\n📲 *How to Pay Easily:*\n1️⃣ Save & Scan the *Slice QR Code* attached above in any UPI app (GPay / PhonePe / Paytm / Slice)\n2️⃣ Or pay via UPI ID: *${PAYMENT_CONFIG.upiId}*\n3️⃣ Or use Checkout Page: https://hrone-mod.vercel.app/pay\n\n_Reply here with your 12-digit UTR after paying to activate!_`,
     includeQr: true,
     pinMessage: true,
   },

@@ -130,7 +130,7 @@ export function formatPaymentSection(emp?: EmployeeProfile | null, upiId: string
     `${plansList}\n\n` +
     `📲 *How to Pay Easily:*\n` +
     `1️⃣ Save/Scan the *Slice QR Code* attached above in GPay / PhonePe / Paytm / Slice\n` +
-    `2️⃣ Or pay via UPI ID: *${upiId}* (${PAYMENT_CONFIG.upiName})\n` +
+    `2️⃣ Or pay via UPI ID: *${upiId}*\n` +
     `3️⃣ Submit UTR on Checkout Link:\n${payLink}\n\n` +
     `_Or simply reply here with your 12-digit UTR / Ref No after paying!_`
   );
