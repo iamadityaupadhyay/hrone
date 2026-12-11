@@ -50,7 +50,7 @@ export async function GET() {
 export async function POST(req: NextRequest) {
   try {
     const body = await req.json();
-    const { enforced, trialDaysDefault = 7, resetAllTrials = false } = body;
+    const { enforced, trialDaysDefault = 7, resetAllTrials = false, upiId, upiName } = body;
 
     if (typeof enforced !== 'boolean') {
       return NextResponse.json(
@@ -62,6 +62,8 @@ export async function POST(req: NextRequest) {
     const updated = await updateSubscriptionSettings({
       enforced,
       trialDaysDefault,
+      upiId,
+      upiName,
       updatedBy: 'Admin UI',
     });
 

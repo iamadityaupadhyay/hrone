@@ -20,6 +20,8 @@ import {
 } from 'lucide-react';
 import { EmployeeProfile } from '@/lib/types/employee';
 
+import { ALL_PLANS, PAYMENT_CONFIG } from '@/lib/config/plans';
+
 interface BroadcastModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -56,8 +58,18 @@ const TEMPLATES = [
     text: `⏰ *Attendance Reminder*\n\nDear Team,\n\nPlease make sure to check your punch-in / punch-out attendance status today on HROne.\n\n👉 Reply *status* or *in* anytime to view your personal status.\n\nHave a productive day!`,
   },
   {
+    name: '💳 Payment QR & Plans',
+    text: `💳 *HROne Attendance Pro — Plans & Payment QR*\n\n${ALL_PLANS.map(
+      (p) => `• *${p.badge} — ₹${p.price} (${p.durationLabel}):* ${p.tagline}`
+    ).join('\n')}\n\n📲 *How to Pay Easily:*\n1️⃣ Save & Scan the *Slice QR Code* attached above in any UPI app (GPay / PhonePe / Paytm / Slice)\n2️⃣ Or pay via UPI ID: *${PAYMENT_CONFIG.upiId}* (${PAYMENT_CONFIG.upiName})\n3️⃣ Or use Checkout Page: https://hrone-mod.vercel.app/pay\n\n_Reply here with your 12-digit UTR after paying to activate!_`,
+    includeQr: true,
+    pinMessage: true,
+  },
+  {
     name: '🏠 WFH Location Feature',
     text: `🏠 *New Feature: Work From Home (WFH) Location Punching* 📍\n\nDear Team,\n\nIf you are working from home for the day or upcoming days, you can now set your attendance to punch from your home location automatically.\n\n*How to use:* \n\n1️⃣ *To Activate:*\nSend: *home loc on*\nThe bot will ask for your WhatsApp Location Pin (📎 ➔ Location) or your home area address.\n\n2️⃣ *While WFH Mode is ON:*\nAll scheduled auto-pilot punches and manual punches will strictly punch from your saved home location.\n\n3️⃣ *When Returning to Office:*\nSend: *home loc off*\nPunches will instantly revert back to the Sector 142 office location.\n\n4️⃣ *Check Your Current Mode:*\nReply *home loc* or *status* anytime.\n\nBest regards,\n*Management*`,
+    includeQr: false,
+    pinMessage: false,
   },
 ];
 
@@ -74,6 +86,8 @@ export default function BroadcastModal({
   const [message, setMessage] = useState<string>('');
   const [target, setTarget] = useState<'all' | 'active' | 'test'>('all');
   const [testNumber, setTestNumber] = useState<string>('');
+  const [includeQr, setIncludeQr] = useState<boolean>(false);
+  const [pinMessage, setPinMessage] = useState<boolean>(false);
   const [sending, setSending] = useState<boolean>(false);
   const [confirmSend, setConfirmSend] = useState<boolean>(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -143,6 +157,8 @@ export default function BroadcastModal({
           message: message.trim(),
           target,
           testNumber: testNumber.trim(),
+          includeQr,
+          pinMessage,
         }),
       });
 
@@ -386,13 +402,52 @@ export default function BroadcastModal({
                     <button
                       key={tmpl.name}
                       type="button"
-                      onClick={() => setMessage(tmpl.text)}
+                      onClick={() => {
+                        setMessage(tmpl.text);
+                        if ('includeQr' in tmpl) {
+                          setIncludeQr(Boolean(tmpl.includeQr));
+                          setPinMessage(Boolean(tmpl.pinMessage));
+                        }
+                      }}
                       className="px-2.5 py-1.5 rounded-xl border border-slate-800 bg-slate-950/50 hover:bg-slate-800 text-slate-300 hover:text-white text-[11px] font-medium transition-all"
                     >
                       {tmpl.name}
                     </button>
                   ))}
                 </div>
+              </div>
+
+              {/* QR Attachment & Pin Options */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <label className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition-all text-xs ${
+                  includeQr ? 'bg-violet-500/10 border-violet-500/40 text-white' : 'bg-slate-950/50 border-slate-800 text-slate-300'
+                }`}>
+                  <input
+                    type="checkbox"
+                    checked={includeQr}
+                    onChange={(e) => setIncludeQr(e.target.checked)}
+                    className="rounded border-slate-700 bg-slate-800 text-violet-500 focus:ring-0"
+                  />
+                  <div>
+                    <div className="font-semibold">Attach Slice QR Image</div>
+                    <div className="text-[10px] text-slate-400">Sends downloadable Slice QR photo</div>
+                  </div>
+                </label>
+
+                <label className={`flex items-center gap-2.5 p-3 rounded-xl border cursor-pointer transition-all text-xs ${
+                  pinMessage ? 'bg-amber-500/10 border-amber-500/40 text-white' : 'bg-slate-950/50 border-slate-800 text-slate-300'
+                }`}>
+                  <input
+                    type="checkbox"
+                    checked={pinMessage}
+                    onChange={(e) => setPinMessage(e.target.checked)}
+                    className="rounded border-slate-700 bg-slate-800 text-amber-500 focus:ring-0"
+                  />
+                  <div>
+                    <div className="font-semibold">Pin in Every Chat (30 Days)</div>
+                    <div className="text-[10px] text-slate-400">Pins this message on top of each chat</div>
+                  </div>
+                </label>
               </div>
 
               {/* Message Composer Textarea */}

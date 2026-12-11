@@ -28,11 +28,12 @@ import { getDatabase } from '../lib/mongodb';
 import { EmployeeProfile } from '../lib/types/employee';
 import { DEFAULT_SCHEDULE_CONFIG } from '../lib/config/schedule';
 import { getRandomOfficeLocation } from '../lib/config/locations';
-import { resolveSubscription, formatSubscriptionMessage, isSubscriptionEnforced } from '../lib/subscription';
+import { resolveSubscription, formatSubscriptionMessage, formatPaymentSection, isSubscriptionEnforced } from '../lib/subscription';
 import { getSubscriptionSettings } from '../lib/db/settings';
-import { resolvePlan, ALL_PLANS } from '../lib/config/plans';
+import { resolvePlan, ALL_PLANS, PAYMENT_CONFIG } from '../lib/config/plans';
 
 const AUTH_DIR = path.resolve(process.cwd(), '.whatsapp_auth');
+const SLICE_QR_PATH = path.resolve(process.cwd(), 'public', 'slice-qr.jpg');
 let sock: WASocket | null = null;
 let isSocketOpen = false;
 let isStartingSocket = false;
@@ -84,10 +85,20 @@ export function getWhatsAppBotStatus() {
 
 export { resolveWhatsAppRecipient } from '../lib/whatsapp/recipient';
 
+export interface WhatsAppDeliveryOptions {
+  includeQr?: boolean;
+  pinMessage?: boolean;
+}
+
 /**
- * Send a notification message via WhatsApp if bot is connected, with admin fallback
+ * Send a notification message (or Slice QR image + caption, optionally pinned for 30 days)
+ * via WhatsApp if bot is connected, with admin fallback for plain alerts.
  */
-export async function sendWhatsAppNotification(message: string, recipientJid?: string): Promise<boolean> {
+export async function sendWhatsAppNotification(
+  message: string,
+  recipientJid?: string,
+  options?: WhatsAppDeliveryOptions
+): Promise<boolean> {
   if (!sock) {
     console.warn('[WhatsApp Bot] Bot socket not connected. Notification skipped.');
     return false;
@@ -109,14 +120,35 @@ export async function sendWhatsAppNotification(message: string, recipientJid?: s
   const mainJid = formatJid(primaryTarget);
 
   try {
-    await sock.sendMessage(mainJid, { text: message });
-    console.log(`[WhatsApp Bot] Sent notification successfully to ${mainJid}`);
+    const useQrImage = Boolean(options?.includeQr && fs.existsSync(SLICE_QR_PATH));
+    const sentMsg = useQrImage
+      ? await sock.sendMessage(mainJid, {
+          image: fs.readFileSync(SLICE_QR_PATH),
+          caption: message,
+        })
+      : await sock.sendMessage(mainJid, { text: message });
+
+    if (options?.pinMessage && sentMsg?.key) {
+      try {
+        // type: 1 (PIN_FOR_ALL), time: 2592000 (30 days)
+        await sock.sendMessage(mainJid, {
+          pin: sentMsg.key,
+          type: 1,
+          time: 2592000,
+        });
+        console.log(`[WhatsApp Bot] Pinned message in chat ${mainJid}`);
+      } catch (pinErr) {
+        console.warn(`[WhatsApp Bot] Could not pin message in ${mainJid}:`, pinErr);
+      }
+    }
+
+    console.log(`[WhatsApp Bot] Sent ${useQrImage ? 'QR image ' : ''}notification successfully to ${mainJid}`);
     return true;
   } catch (err) {
     console.error(`[WhatsApp Bot] Failed to send notification to ${mainJid}:`, err);
 
-    // Fallback attempt to WHATSAPP_NOTIFY_NUMBER if primary recipient failed
-    if (process.env.WHATSAPP_NOTIFY_NUMBER) {
+    // Fallback attempt to WHATSAPP_NOTIFY_NUMBER if primary recipient failed (plain alerts only)
+    if (!options?.includeQr && process.env.WHATSAPP_NOTIFY_NUMBER) {
       const fallbackJid = formatJid(process.env.WHATSAPP_NOTIFY_NUMBER);
       if (fallbackJid !== mainJid) {
         try {
@@ -152,12 +184,14 @@ export interface BroadcastExecutionResult {
 }
 
 /**
- * Send a broadcast message to multiple WhatsApp recipients with throttling, phone fallback, and retries
+ * Send a broadcast message (with optional Slice QR attachment & 30-day chat pin)
+ * to multiple WhatsApp recipients with throttling, phone fallback, and retries.
  */
 export async function sendBroadcast(
   message: string,
   recipients: BroadcastRecipient[],
-  onProgress?: (sent: number, failed: number, total: number) => Promise<void>
+  onProgress?: (sent: number, failed: number, total: number) => Promise<void>,
+  options?: WhatsAppDeliveryOptions
 ): Promise<BroadcastExecutionResult> {
   const results: BroadcastExecutionResult['results'] = [];
   let sentCount = 0;
@@ -170,7 +204,7 @@ export async function sendBroadcast(
 
     // 1. Try Primary JID
     try {
-      sentOk = await sendWhatsAppNotification(message, r.jid);
+      sentOk = await sendWhatsAppNotification(message, r.jid, options);
       if (!sentOk) {
         lastError = 'Primary JID delivery returned false';
       }
@@ -183,7 +217,7 @@ export async function sendBroadcast(
       console.log(`[Broadcast] Retrying for ${r.name} via phone number: ${r.phoneJid}`);
       await new Promise((res) => setTimeout(res, 500));
       try {
-        sentOk = await sendWhatsAppNotification(message, r.phoneJid);
+        sentOk = await sendWhatsAppNotification(message, r.phoneJid, options);
       } catch (err) {
         lastError = err instanceof Error ? err.message : String(err);
       }
@@ -194,7 +228,7 @@ export async function sendBroadcast(
       await new Promise((res) => setTimeout(res, 1200));
       try {
         const retryTarget = (r.phoneJid && r.phoneJid !== r.jid) ? r.phoneJid : r.jid;
-        sentOk = await sendWhatsAppNotification(message, retryTarget);
+        sentOk = await sendWhatsAppNotification(message, retryTarget, options);
       } catch (err) {
         lastError = err instanceof Error ? err.message : String(err);
       }
@@ -1077,6 +1111,7 @@ async function handleCommand(
       `• *admin activate <id> [99|149]* – Activate sub\n` +
       `• *admin comp <id>* – Grant lifetime VIP pass\n` +
       `• *broadcast <msg>* – Announce to all employees\n` +
+      `• *pin qr [all|active]* – Send & pin Slice QR in chats\n` +
       `• *autopilot on all* / *off all* – Fleet toggle`
       : '';
 
@@ -1085,7 +1120,7 @@ async function handleCommand(
       `${userLine}\n\n` +
       `• *in* / *out* – Punch attendance\n` +
       `• *status* – Today's punches\n` +
-      `• *sub* / *plan* – Subscription & pricing (₹99 / mo or ₹149 / 3 mos)\n` +
+      `• *sub* / *plan* / *pay* – Plans & Slice Payment QR\n` +
       `• *home loc on* / *off* – WFH location pin toggle (Pro)\n` +
       `• *home loc* – View current home location\n` +
       `• *pause* / *resume* – Auto-pilot\n` +
@@ -1102,16 +1137,7 @@ async function handleCommand(
     return;
   }
 
-  // PRIVACY GUARD: If sender is unlinked, trigger interactive login
-  if (!matchedEmp) {
-    pendingLogins.set(from, { step: 'AWAITING_USERNAME', timestamp: Date.now() });
-    await sock.sendMessage(from, {
-      text: `👋 Send your *HROne Employee Code* (e.g. *E1885*) to link your account:`,
-    });
-    return;
-  }
-
-  // 3a. SUBSCRIPTION & PRICING COMMAND
+  // 3a. SUBSCRIPTION / PLAN / PAY / QR COMMAND (Works for linked & unlinked users; always sends Slice QR image)
   if (
     cmd === 'sub' ||
     cmd === 'subscription' ||
@@ -1119,12 +1145,29 @@ async function handleCommand(
     cmd === 'plans' ||
     cmd === 'pricing' ||
     cmd === 'pay' ||
+    cmd === 'qr' ||
+    cmd === 'upi' ||
+    cmd === 'scanner' ||
     cmd === 'upgrade' ||
     cmd === 'renew'
   ) {
-    const upiId = process.env.UPI_ID || 'aditya.upadhyay.1@superyes';
-    const subMsg = formatSubscriptionMessage(matchedEmp, upiId);
-    await sock.sendMessage(from, { text: subMsg });
+    const settings = await getSubscriptionSettings();
+    const upiId = settings.upiId || PAYMENT_CONFIG.upiId;
+    const subMsg = matchedEmp
+      ? formatSubscriptionMessage(matchedEmp, upiId)
+      : `💳 *HROne Attendance Pro Plans & Payment*\n━━━━━━━━━━━━━━━━━━━━\n\n` +
+        formatPaymentSection(null, upiId) +
+        `\n\n👉 _Haven't linked your account yet? Reply *login* anytime._`;
+    await sendWhatsAppNotification(subMsg, from, { includeQr: true });
+    return;
+  }
+
+  // PRIVACY GUARD: If sender is unlinked, trigger interactive login
+  if (!matchedEmp) {
+    pendingLogins.set(from, { step: 'AWAITING_USERNAME', timestamp: Date.now() });
+    await sock.sendMessage(from, {
+      text: `👋 Send your *HROne Employee Code* (e.g. *E1885*) to link your account:`,
+    });
     return;
   }
 
@@ -1701,7 +1744,125 @@ async function handleCommand(
     return;
   }
 
-  // 3m. SUPER ADMIN: BROADCAST COMMAND
+  // 3m. SUPER ADMIN: SEND / PIN PAYMENT QR TO ALL OR TEST NUMBER
+  if (
+    isSuperAdmin &&
+    (cmd === 'pin qr' ||
+      cmd.startsWith('pin qr ') ||
+      cmd === 'admin pin qr' ||
+      cmd.startsWith('admin pin qr ') ||
+      cmd === 'admin send qr' ||
+      cmd.startsWith('admin send qr ') ||
+      cmd === 'broadcast qr' ||
+      cmd.startsWith('broadcast qr '))
+  ) {
+    const settings = await getSubscriptionSettings();
+    const upiId = settings.upiId || PAYMENT_CONFIG.upiId;
+    const rawArgs = commandText.replace(/^(admin\s+)?(pin\s+qr|send\s+qr|broadcast\s+qr)\s*/i, '').trim();
+    const tokens = rawArgs.split(/\s+/).filter(Boolean);
+
+    let mode: 'all' | 'active' | 'test' = 'all';
+    let testNum = '';
+    let customNote = rawArgs;
+
+    if (tokens[0]?.toLowerCase() === 'active') {
+      mode = 'active';
+      customNote = tokens.slice(1).join(' ');
+    } else if (tokens[0]?.toLowerCase() === 'all') {
+      mode = 'all';
+      customNote = tokens.slice(1).join(' ');
+    } else if (tokens[0]?.toLowerCase() === 'test' && tokens[1]) {
+      mode = 'test';
+      testNum = tokens[1];
+      customNote = tokens.slice(2).join(' ');
+    }
+
+    const recipients: BroadcastRecipient[] = [];
+    if (mode === 'test') {
+      const digits = testNum.replace(/\D/g, '');
+      const jid = testNum.includes('@')
+        ? testNum
+        : digits.length === 10
+        ? `91${digits}@s.whatsapp.net`
+        : `${digits}@s.whatsapp.net`;
+      recipients.push({ employeeId: 'TEST', name: `Test (${testNum})`, jid });
+    } else {
+      const allEmps = await getAllEmployees();
+      const targetEmps =
+        mode === 'active'
+          ? allEmps.filter((e) => e.status === 'ACTIVE' && e.schedule.active)
+          : allEmps.filter((e) => e.status === 'ACTIVE');
+
+      const seen = new Set<string>();
+      for (const emp of targetEmps) {
+        const jid = resolveWhatsAppRecipient(emp);
+        if (jid && !seen.has(jid)) {
+          seen.add(jid);
+          recipients.push({
+            employeeId: String(emp.employeeId),
+            name: emp.name,
+            jid,
+            phoneJid: emp.mobileNumber ? `${emp.mobileNumber.replace(/\D/g, '')}@s.whatsapp.net` : undefined,
+          });
+        }
+      }
+    }
+
+    if (recipients.length === 0) {
+      await sock.sendMessage(from, { text: `⚠️ No reachable WhatsApp recipients found.` });
+      return;
+    }
+
+    const defaultHeader = `💳 *HROne Official Payment QR & Plans (Pinned)* 📌\n━━━━━━━━━━━━━━━━━━━━`;
+    const caption =
+      (customNote ? `${defaultHeader}\n${customNote}\n\n` : `${defaultHeader}\n\n`) +
+      formatPaymentSection(null, upiId);
+
+    await sock.sendMessage(from, {
+      text:
+        `📌 *Dispatching & Pinning Slice QR Code...*\n` +
+        `• Audience: *${recipients.length}* (${mode.toUpperCase()})\n` +
+        `• Pin Duration: *30 Days* in every chat`,
+    });
+
+    const { sentCount, failedCount, results } = await sendBroadcast(
+      caption,
+      recipients,
+      undefined,
+      { includeQr: true, pinMessage: true }
+    );
+
+    try {
+      const db = await getDatabase();
+      await db.collection('broadcasts').insertOne({
+        message: caption,
+        target: mode,
+        includeQr: true,
+        pinMessage: true,
+        totalRecipients: recipients.length,
+        sentCount,
+        failedCount,
+        status: 'COMPLETED',
+        source: 'WHATSAPP_BOT_QR_PIN',
+        senderEmployeeId: matchedEmp?.employeeId || 2357,
+        createdAt: new Date().toISOString(),
+        completedAt: new Date().toISOString(),
+        results,
+      });
+    } catch (dbErr) {
+      console.warn('[Broadcast QR] Failed to log in DB:', dbErr);
+    }
+
+    await sock.sendMessage(from, {
+      text:
+        `✅ *QR Broadcast & Chat Pin Complete!* 📌\n━━━━━━━━━━━━━━━━━━━━\n` +
+        `• 🟢 Sent & Pinned: *${sentCount}* / ${recipients.length}\n` +
+        `• 🔴 Failed: *${failedCount}*`,
+    });
+    return;
+  }
+
+  // 3n. SUPER ADMIN: BROADCAST COMMAND
   if (
     isSuperAdmin &&
     (cmd.startsWith('broadcast') || cmd.startsWith('bc ') || cmd.startsWith('announce '))

@@ -15,9 +15,10 @@ import {
   RefreshCw,
   AlertCircle,
   ExternalLink,
+  Download,
 } from 'lucide-react';
 
-import { ALL_PLANS, resolvePlan } from '@/lib/config/plans';
+import { ALL_PLANS, PAYMENT_CONFIG, resolvePlan } from '@/lib/config/plans';
 
 interface GatewayData {
   upiId: string;
@@ -28,6 +29,7 @@ interface GatewayData {
   note: string;
   upiUri: string;
   qrDataUrl: string;
+  sliceQrUrl?: string;
 }
 
 interface EmployeeInfo {
@@ -276,35 +278,42 @@ function PaymentCheckoutContent() {
                   <span className="font-mono text-sm font-bold text-emerald-400">₹{selectedPlan}.00</span>
                 </div>
 
-                {/* QR Code Container */}
-                <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-white text-zinc-950 shadow-inner">
+                {/* QR Code Container - Official Slice QR */}
+                <div className="flex flex-col items-center justify-center p-4 rounded-xl bg-white text-zinc-950 shadow-inner space-y-2">
                   {loading ? (
                     <div className="h-64 flex items-center justify-center text-zinc-400">
                       <RefreshCw className="w-6 h-6 animate-spin" />
                     </div>
-                  ) : gatewayData?.qrDataUrl ? (
+                  ) : (
                     <>
                       <img
-                        src={gatewayData.qrDataUrl}
-                        alt="UPI Payment QR Code"
-                        className="w-56 h-56 rounded-lg object-contain"
+                        src={gatewayData?.sliceQrUrl || PAYMENT_CONFIG.qrPublicPath}
+                        alt="Official Slice UPI QR Code"
+                        className="w-60 max-h-72 rounded-lg object-contain"
                       />
-                      <div className="text-[11px] text-zinc-600 font-mono mt-1 font-semibold flex items-center gap-1">
-                        <Lock className="w-3 h-3 text-zinc-500" /> Exact Amount: ₹{selectedPlan} • Verified UPI
+                      <div className="text-[11px] text-zinc-700 font-mono font-semibold flex items-center gap-1 text-center">
+                        <Lock className="w-3 h-3 text-purple-600 shrink-0" />
+                        <span>Pay ₹{selectedPlan} ({resolvePlan(selectedPlan).durationLabel}) to {gatewayData?.upiName || PAYMENT_CONFIG.upiName}</span>
                       </div>
                     </>
-                  ) : (
-                    <div className="h-56 flex items-center justify-center text-xs text-zinc-500">
-                      Failed to load QR code
-                    </div>
                   )}
                 </div>
+
+                {/* 1-Click Download Official Slice QR for Gallery Scan */}
+                <a
+                  href={gatewayData?.sliceQrUrl || PAYMENT_CONFIG.qrPublicPath}
+                  download="HROne-Slice-Payment-QR.jpg"
+                  className="w-full py-2.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-zinc-100 font-semibold text-xs flex items-center justify-center gap-2 transition-colors"
+                >
+                  <Download className="w-4 h-4 text-purple-400" />
+                  <span>Save / Download Slice QR Image</span>
+                </a>
 
                 {/* UPI Details Bar */}
                 {gatewayData && (
                   <div className="p-3 rounded-xl bg-zinc-950/60 border border-zinc-800 flex items-center justify-between text-xs font-mono">
                     <div className="min-w-0 pr-2">
-                      <div className="text-[10px] text-zinc-500">PAYEE UPI ID:</div>
+                      <div className="text-[10px] text-zinc-500">SLICE UPI ID ({gatewayData.upiName}):</div>
                       <div className="text-zinc-200 font-bold truncate">{gatewayData.upiId}</div>
                     </div>
                     <button
@@ -325,7 +334,7 @@ function PaymentCheckoutContent() {
                     className="w-full py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-bold text-xs flex items-center justify-center gap-2 shadow-sm transition-all sm:hidden"
                   >
                     <Smartphone className="w-4 h-4" />
-                    <span>Pay with PhonePe / GPay / Paytm</span>
+                    <span>Open UPI App (Pay ₹{selectedPlan})</span>
                     <ExternalLink className="w-3.5 h-3.5" />
                   </a>
                 )}

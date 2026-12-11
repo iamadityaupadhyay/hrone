@@ -70,3 +70,10 @@ export function resolvePlan(query?: string | number | null): PlanDefinition {
 }
 
 export const ALL_PLANS = Object.values(SUBSCRIPTION_PLANS);
+
+export const PAYMENT_CONFIG = {
+  upiId: process.env.UPI_ID || '8840250583@slc',
+  upiName: process.env.UPI_NAME || 'UPADHYAY ADITYA',
+  qrPublicPath: '/slice-qr.jpg',
+};
+

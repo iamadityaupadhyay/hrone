@@ -1,7 +1,7 @@
 import { EmployeeProfile, EmployeeSubscription, SubscriptionPlan, SubscriptionStatus } from '@/lib/types/employee';
-import { ALL_PLANS, resolvePlan, SUBSCRIPTION_PLANS } from '@/lib/config/plans';
+import { ALL_PLANS, PAYMENT_CONFIG, resolvePlan, SUBSCRIPTION_PLANS } from '@/lib/config/plans';
 
-export { ALL_PLANS, resolvePlan, SUBSCRIPTION_PLANS } from '@/lib/config/plans';
+export { ALL_PLANS, PAYMENT_CONFIG, resolvePlan, SUBSCRIPTION_PLANS } from '@/lib/config/plans';
 
 export interface SubscriptionEvaluation {
   status: SubscriptionStatus;
@@ -116,22 +116,44 @@ export function canUseRegularize(emp: EmployeeProfile): boolean {
 }
 
 /**
+ * Builds the standard payment & Slice QR caption block used across sub/pay and QR broadcasts.
+ */
+export function formatPaymentSection(emp?: EmployeeProfile | null, upiId: string = PAYMENT_CONFIG.upiId): string {
+  const baseUrl = (process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://hrone-mod.vercel.app').replace(/\/$/, '');
+  const payLink = emp ? `${baseUrl}/pay?emp=${emp.employeeId}` : `${baseUrl}/pay`;
+  const plansList = ALL_PLANS.map(
+    (p) => `• *${p.badge} — ₹${p.price} (${p.durationLabel}):* ${p.tagline}`
+  ).join('\n');
+
+  return (
+    `💎 *Plans & Payment Options:*\n` +
+    `${plansList}\n\n` +
+    `📲 *How to Pay Easily:*\n` +
+    `1️⃣ Save/Scan the *Slice QR Code* attached above in GPay / PhonePe / Paytm / Slice\n` +
+    `2️⃣ Or pay via UPI ID: *${upiId}* (${PAYMENT_CONFIG.upiName})\n` +
+    `3️⃣ Submit UTR on Checkout Link:\n${payLink}\n\n` +
+    `_Or simply reply here with your 12-digit UTR / Ref No after paying!_`
+  );
+}
+
+/**
  * Returns formatted WhatsApp message displaying user's current subscription card
  */
-export function formatSubscriptionMessage(emp: EmployeeProfile, upiId: string = 'aditya.upadhyay.1@superyes', enforced?: boolean): string {
+export function formatSubscriptionMessage(
+  emp: EmployeeProfile,
+  upiId: string = PAYMENT_CONFIG.upiId,
+  enforced?: boolean
+): string {
   const isEnforced = typeof enforced === 'boolean' ? enforced : isEnforcedGlobal;
+  const paymentBlock = formatPaymentSection(emp, upiId);
 
   if (!isEnforced) {
     return (
-      `🎁 *Attendance Autopilot is Free for Everyone!* 🎉\n` +
+      `💳 *HROne Pro Plans & Payment Card*\n` +
       `━━━━━━━━━━━━━━━━━━━━\n` +
       `👤 *Employee:* ${emp.name} (ID: ${emp.employeeId})\n` +
-      `📊 *Status:* 🟢 *Active & Unrestricted*\n\n` +
-      `All Pro features (daily auto check-in/out, Saturday remote punch, WFH mode, and auto-regularize) are currently active with zero restrictions.\n\n` +
-      `💡 _Plans (Preview):_\n` +
-      `• *⭐ Pro 1 Month (₹99):* Full Autopilot, WFH Mode & Regularization\n` +
-      `• *⭐ Pro 3 Months (₹149):* Full access for 3 Months (Best Value!)\n\n` +
-      `👉 Reply *status* for today's card or *in* / *out* to punch.`
+      `📊 *Current Access:* 🟢 *Free Mode Active*\n\n` +
+      `${paymentBlock}`
     );
   }
 
@@ -146,7 +168,8 @@ export function formatSubscriptionMessage(emp: EmployeeProfile, upiId: string = 
       ? `🟢 *Active* (${sub.daysRemaining} days left)`
       : '🔴 *Expired*';
 
-  const planBadge = sub.plan === 'PRO_149' ? '⭐ *Pro Plan (₹149 / 3 Months)*' : '⭐ *Pro Plan (₹99 / 1 Month)*';
+  const planDef = resolvePlan(sub.plan);
+  const planBadge = `⭐ *${planDef.name} (₹${planDef.price} / ${planDef.durationLabel})*`;
 
   const featuresText =
     `• ✅ Auto Check-In & Check-Out\n` +
@@ -166,13 +189,7 @@ export function formatSubscriptionMessage(emp: EmployeeProfile, upiId: string = 
     `✨ *Included Pro Features:*\n` +
     `${featuresText}\n\n` +
     `━━━━━━━━━━━━━━━━━━━━\n` +
-    `💡 *Need to renew?*\n` +
-    `• *Pro 1 Month (₹99):* Full features for 30 days\n` +
-    `• *Pro 3 Months (₹149):* Full features for 90 days (Best Value!)\n\n` +
-    `🌐 *Pay via Secure Gateway (QR Code & Instant UPI):*\n` +
-    `${(process.env.APP_URL || process.env.NEXT_PUBLIC_APP_URL || 'https://hrone-mod.vercel.app').replace(/\/$/, '')}/pay?emp=${emp.employeeId}\n\n` +
-    `Or send via UPI to: *${upiId}*\n` +
-    `_After paying, reply with your 12-digit transaction UTR to activate instantly!_`
+    `${paymentBlock}`
   );
 }
 

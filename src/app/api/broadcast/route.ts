@@ -60,6 +60,8 @@ export async function POST(req: NextRequest) {
     const message = typeof body.message === 'string' ? body.message.trim() : '';
     const target = body.target || 'all'; // 'all' | 'active' | 'test'
     const testNumber = typeof body.testNumber === 'string' ? body.testNumber.trim() : '';
+    const includeQr = Boolean(body.includeQr);
+    const pinMessage = Boolean(body.pinMessage);
 
     if (!message) {
       return NextResponse.json({ success: false, error: 'Broadcast message cannot be empty' }, { status: 400 });
@@ -109,6 +111,8 @@ export async function POST(req: NextRequest) {
     const broadcastDoc = {
       message,
       target,
+      includeQr,
+      pinMessage,
       totalRecipients: recipients.length,
       recipients,
       status: 'QUEUED',
@@ -128,7 +132,7 @@ export async function POST(req: NextRequest) {
         { $set: { status: 'SENDING', startedAt: new Date().toISOString() } }
       );
 
-      const exec = await sendBroadcast(message, recipients);
+      const exec = await sendBroadcast(message, recipients, undefined, { includeQr, pinMessage });
 
       await db.collection('broadcasts').updateOne(
         { _id: insertRes.insertedId },

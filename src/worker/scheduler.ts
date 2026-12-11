@@ -289,6 +289,10 @@ async function processPendingBroadcasts() {
           .collection('broadcasts')
           .updateOne({ _id: pending._id }, { $set: { sentCount: sent, failedCount: failed } })
           .catch(() => {});
+      },
+      {
+        includeQr: Boolean(pending.includeQr),
+        pinMessage: Boolean(pending.pinMessage),
       }
     );
 

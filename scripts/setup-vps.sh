@@ -52,8 +52,8 @@ if [ ! -f ".env.local" ]; then
     cat <<EOT > .env.local
 MONGODB_URI="mongodb+srv://uaditya219_db_user:Fstc7mP8uV2W3HWr@cluster0.z40goxj.mongodb.net/test?retryWrites=true&w=majority&appName=Cluster0"
 MONGODB_DB="test"
-UPI_ID="aditya.upadhyay.1@superyes"
-UPI_NAME="Aditya Upadhyay"
+UPI_ID="8840250583@slc"
+UPI_NAME="UPADHYAY ADITYA"
 PORT=3000
 EOT
     echo ".env.local created successfully."

@@ -6,7 +6,7 @@ import { getAllEmployees } from '@/lib/db/employees';
 import { sendWhatsAppNotification } from '@/whatsapp/bot';
 import { resolveWhatsAppRecipient } from '@/lib/whatsapp/recipient';
 import { EmployeeProfile } from '@/lib/types/employee';
-import { resolvePlan } from '@/lib/config/plans';
+import { PAYMENT_CONFIG, resolvePlan } from '@/lib/config/plans';
 
 export const dynamic = 'force-dynamic';
 
@@ -17,8 +17,8 @@ export async function GET(req: NextRequest) {
     const planParam = searchParams.get('plan') || '149';
 
     const settings = await getSubscriptionSettings();
-    const upiId = (settings as any).upiId || process.env.UPI_ID || 'aditya.upadhyay.1@superyes';
-    const upiName = (settings as any).upiName || process.env.UPI_NAME || 'Aditya Upadhyay';
+    const upiId = settings.upiId || PAYMENT_CONFIG.upiId;
+    const upiName = settings.upiName || PAYMENT_CONFIG.upiName;
 
     const allEmps = await getAllEmployees();
     const employee = empParam
@@ -40,13 +40,17 @@ export async function GET(req: NextRequest) {
       ? `HROne-${employee.employeeId}-${amount}`
       : `HROne-Sub-${amount}`;
 
-    // Standard NPCI UPI URI
+    // Personal UPI handles fail when apps enforce fixed-amount (&am=) merchant validation;
+    // keep intent link open-amount for 100% app compatibility, while offering exact QR as optional.
     const upiUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(
+      upiName
+    )}&cu=INR`;
+    const exactAmountUri = `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(
       upiName
     )}&am=${amount.toFixed(2)}&cu=INR&tn=${encodeURIComponent(note)}`;
 
-    // Generate high-res base64 QR Code
-    const qrDataUrl = await QRCode.toDataURL(upiUri, {
+    // Generate high-res base64 QR Code (optional fallback/exact-amount view)
+    const qrDataUrl = await QRCode.toDataURL(exactAmountUri, {
       errorCorrectionLevel: 'M',
       margin: 2,
       width: 320,
@@ -67,6 +71,7 @@ export async function GET(req: NextRequest) {
         note,
         upiUri,
         qrDataUrl,
+        sliceQrUrl: PAYMENT_CONFIG.qrPublicPath,
       },
       employee: employee
         ? {
